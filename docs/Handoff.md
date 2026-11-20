@@ -1,0 +1,6 @@
+# Handoff — Movie Reservation System
+
+- Done: Requirements.md and Decision-Log.md reviewed; gap analysis completed and questions answered; Sprint plan written (Implementation.md, 8 sprints, 2–4h each, dependency-ordered). Sprint 1 planning artifacts written: Security_issues.md and Test_scenarios.md (both Sprint 1 scope). Plan captured decisions: .NET + SQL Server stack, ticket price + currency on Showtime (differs from Requirements.md §Ticket Price "currency field on Movie" — user chose per-showtime; flag to confirm during Sprint 3), TMDB integration (Sprint 1), availability windows required on movie-at-cinema, dev seed admin, outbox + SMTP notifications.
+- State: Planning phase complete. Sprint 1 is ready to start; data model/migrations/seed/TMDB plan finalized. Risk items (concurrency, refunds edge cases, gateway) documented as Sprint 5–7 decisions.
+- Next: Start Sprint 1
+- Known issues: Requirements.md §Ticket Price "currency field on Movie" wording contradicts user decision (price stored on Showtime) — confirm during Sprint 3. Refund edge cases (U8) and phase-2 payment gateway (U10) remain out of scope — deferred to implementation stages per Decision Log. Boundary semantics (e.g., availability window inclusivity, cancellation window) chosen during implementation sprints.

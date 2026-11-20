@@ -1,0 +1,107 @@
+# Decision Log — Movie Reservation System
+
+**Status: Planning (open).** Version 4 — records human answers for point 4 (U1–U13),
+the D3 model shape, and remaining small open details.
+
+## Approved decisions (human-approved — do NOT change without new approval)
+
+| ID | Decision | Reason | Related feature |
+|----|----------|--------|-----------------|
+| A1 | Multi-seat booking is all-or-nothing: a booking succeeds or fails as a whole; partial success is not allowed. | Human decision — simplifies UX and reporting; complements the no-double-booking invariant. | Reservation management |
+| A2 | A seat cannot have multiple active reservations for the same showtime (seat ownership is unique per showtime). | Human decision — direct strengthening of the no-double-booking rule. | Seat reservation |
+| A3 | Database-level integrity constraints must enforce the no-double-booking rule (e.g., unique index on seat rows; conditional unique index on reservations where status is active). | Human decision — the invariant must hold at the DB layer so correctness is independent of application logic. | Seat reservation, Scheduling |
+| A4 | Transactions must preserve atomicity for multi-seat bookings — all seat claims + the reservation creation happen in one transaction. | Human decision — guarantees A1 + A2 + A3 together under concurrency; a rollback must free nothing and confirm nothing. | Reservation management, Seat reservation |
+
+## Confirmed rules (C1–C13 from the roadmap, updated per PDF + new PDF rules)
+
+| ID | Rule | Related feature |
+|----|------|-----------------|
+| C1 | Users can sign up and log in. | Authentication |
+| C2 | Two roles: regular user and admin. Admin can manage movies, genres, cinemas, halls, showtimes, and reservations; view reports; promote users to admin. | Authentication / Authorization |
+| C3 | Only admins can promote other users to admin. | Authorization |
+| C4 | Admins can add, update, and delete movies; manage genres, cinemas, halls, showtimes, and reservations. | Movie management |
+| C5 | Each movie has a title, description, and poster image. | Movie management |
+| C6 | Movies are categorized by genre. | Movie management |
+| C7 | Movies have showtimes. | Scheduling |
+| C8 | Users fetch movies and their showtimes for a specific date. | Reservation management |
+| C9 | Users can reserve seats for a showtime; see available seats and select them. | Reservation management |
+| C10 | Users see their reservations and cancel them — only upcoming ones. | Reservation management |
+| C11 | Admins see all reservations, capacity, and revenue. | Reporting |
+| C12 | A showtime has a finite seat capacity; overbooking must be avoided. | Scheduling / Seat reservation |
+| C13 | Initial admin is created via seed data. | Deployment |
+| C14 | Cinema is a branch or location; cinema contains multiple halls; each hall has its own seat layout/capacity. Seats belong to a specific hall. | Cinema structure |
+| C15 | Movie attributes: title, description, poster, duration, genres (many-to-many), release date or other external info. | Movies |
+| C16 | External movie API: admin provides movie ID or name when adding; system pulls data from external API (e.g., TMDB) and stores locally; admin edits override external data. | Movies |
+| C17 | Admin sets "available from"/"available until" per movie at their cinema; a showtime only needs to start within that window (can end after the window). | Movie availability |
+| C18 | Showtime = movie + hall + start time; conflicts checked within the same hall only. | Showtime management |
+| C19 | After movie end: fixed 10-minute internal break + 15-minute post-show break; next showtime in the hall cannot start before previous showtime + duration + breaks. | Showtime scheduling |
+| C20 | New showtime rejected if conflicting with existing one in same hall (same start, overlapping duration, missing breaks). | Showtime conflicts |
+| C21 | Changing movie duration: system auto-shifts affected later showtimes; admin notified; reservations follow to new time; users notified. | Automatic showtime rescheduling |
+| C22 | Deleted movie remains as historical record; past showtimes/history stay available. | Movie deletion |
+| C23 | Reservation flow: User → Movie → Cinema → Hall → Showtime → Seats → Payment → Confirmed. | Reservation flow |
+| C24 | Seat availability per showtime; same physical seat can be re-booked for different showtimes in the same hall. | Seat availability |
+| C25 | Pending hold: seats held as pending for 10 minutes at checkout; no double-booking while pending; released on timeout. | Pending reservation |
+| C26 | Payment: success → Confirmed; failure or timeout → **Expired** (per user decision — `Released` status not introduced). Expired reservations release their associated seats back to availability. | Payment |
+| C27 | Multiple seats: each seat becomes its own individual ticket/reservation; tickets bought together share a group or booking ID. | Multiple seats |
+| C28 | Confirmed ticket stores user, movie, cinema, hall, showtime, seat, price, status. | Reservation info |
+| C29 | Ticket price: uniform per showtime (admin sets showtime price); locked in at booking moment; admin raising later affects only new bookings. | Ticket price |
+| C30 | Reservation statuses: Pending, Confirmed, Cancelled, Expired, Showtime cancelled. | Reservation status |
+| C31 | Users can cancel per the cancellation policy; the cancellation window (30 min before showtime start) is recorded below (U7). | User cancellation |
+| C32 | Admin showtime cancellation: all affected reservations notified; user chooses cancel-and-rebook-different or book-another; refund handling recorded below. | Admin cancellation |
+| C33 | Rescheduling: moved showtimes keep reservations valid at new time; user chooses keep or cancel-and-rebook. | Rescheduling |
+| C34 | My reservations: users see all reservations with statuses; ticket details viewable. | User reservations |
+| C35 | Admin reporting: seats reserved/available, revenue, failed booking attempts (user, showtime, seats, time, reason). | Reporting |
+| C36 | Notifications: users on reschedule/cancellation; admins on auto-reschedule. | Notifications |
+| C37 | Admin flows: manage movies → genres → cinemas → halls → showtimes → reservations → reports; duration-change shift flow. | Admin flows |
+
+## Derived rules (inferred from required functionality + approved decisions)
+
+| ID | Rule | Status | Reason | Related feature |
+|----|------|--------|--------|-----------------|
+| D1 | A seat cannot be reserved to more than one reservation at a time. | Approved (via A2) | Superseded by the active-reservation variant of A2; historical wording. | Seat reservation |
+| D2 | A showtime's capacity = total number of seats in that showtime. | Confirmed | Capacity is a function of seat generation, not a stored number. | Reporting |
+| D3 | One Reservation belongs to exactly one user and can contain one or more seats through ReservationSeat records. | Derived | Seat is the booking unit (A1); corrected per user instruction. | Reservation management |
+| D4 | Seats are tied to exactly one showtime. | Derived | Movie → showtime → seat chain; seat selection is per showtime. | Data model |
+| D5 | Booking is all-or-nothing for multi-seat reservations. | Approved (via A1) | Direct approval of A1. | Reservation management |
+| D6 | Cancelled seats are released back to availability for other users; Expired reservations release their associated seats back to availability (C26). | Derived | Cancellation and expiry release seats. | Reservation management |
+| D7 | Cancellation window (approved via U7): users can cancel while the showtime starts **more than 30 minutes in the future**; cancellation is rejected during the final 30 minutes before start and after showtime starts. Booking window (U1): booking allowed while showtime is strictly future (`starts_at > now`). | Approved (via U7) | User cancellation policy decided by human. | Reservation management |
+| D8 | Showtimes exist for a movie across the queried date. | Derived | C8: users fetch movies + showtimes "for a specific date". | Scheduling |
+| D9 | Users can see seat-level availability per showtime. | Derived | C9: "see the available seats". | Seat reservation |
+| D10 | A hall's next showtime starts no earlier than the previous showtime start + movie duration + 10 min + 15 min. | Confirmed | Formalization of C19 scheduling rule. | Showtime scheduling |
+| D11 | Revenue = sum of locked-in ticket prices of confirmed reservations. | Confirmed | Grounded in C29 (price locked at booking) + C35 (revenue reporting). | Reporting |
+| D12 | While Pending, the seats are active holds — A2/A3 no-double-booking invariants treat Pending and Confirmed as active states. | Confirmed | A2 says "active reservations"; C25 defines pending holds. | Seat reservation |
+
+## Resolved decisions — human answers recorded
+
+| ID | Decision | Recorded answer | Status |
+|----|----------|-----------------|--------|
+| U1 | Booking window/upcoming boundary: is booking allowed while showtime is upcoming? What boundary — `starts_at >= now` or `> now`? | Booking allowed while showtime is **strictly future** (`starts_at > now`). Cancellation boundary per D7 remains `starts_at >= now` (boundary nuance — open detail #1). | Resolved |
+| U2 | "No seats available" API error contract (HTTP status/message) when booking fails for seat exhaustion. | **HTTP 409 Conflict** with a JSON body listing the taken seat IDs; client can retry or offer alternatives. | Resolved |
+| U3 | Payment confirmation gate: the flow between pending and confirmed is payment (PDF §15). Open: whether users can confirm without paying, auto-expiry of unpaid pendings, outcome details. | **Payment required** to reach Confirmed; if no payment within the 10-minute hold (C25), seats release → failure path (Expired, per C26). No confirm-without-payment. | Resolved |
+| U4 | Money representation: currency and decimal/rounding rules for ticket price (PDF example: EGP; locale/precision policy not defined). | **Decimal + currency** — price stored as decimal with a currency field (e.g., on Movie). Rounding policy — open detail. | Resolved (major), open detail |
+| U5 | Admin policy for modifying/deleting movies/showtimes with active bookings: block, cascade-cancel, or allow? | **Block changes/deletes with active bookings**; movies soft-deleted (C22); showtime moves via the C33 rescheduling flow. | Resolved |
+| U6 | Admin seat-map view: per-showtime seat grid with occupancy — in scope? | **Excluded** — Phase 2; seat availability via capacity (D2). | Resolved |
+| U7 | Exact cancellation time limit (PDF §20). | **Approved:** users can cancel until **30 minutes before showtime starts** (grace period = 30 min); cancellation is rejected during the final 30 minutes and after showtime starts. | Resolved (approved) |
+| U8 | Refund and payment handling for admin-cancelled showtimes (PDF §21). | **Full refund** of the ticket price to the original payment (offline receipts phase 1; reversal and dispute handling TBD). | Resolved (major), open detail |
+| U9 | Final reservation status names (PDF §19). | **Keep C30 names** (Pending, Confirmed, Cancelled, Expired, Showtime cancelled). | Resolved |
+| U10 | Payment processing details: gateway, receipts, error reporting, disputes — not defined anywhere. | **Offline receipts in Phase 1** — record payment receipts as received; Phase 2 decides the gateway. | Resolved (major), open detail |
+| U11 | Seat count range per booking (min/max; multi-select implied by PDF). | **Any subset of available seats** — max = availability; no additional min/max rules. | Resolved |
+| U12 | Admin reservation rights: admins manage reservations (C37), but unclear whether admins can also reserve seats (PDF §12 flow is user-centric). | **View-only** — users book (C9); admins view/manage/override (C37, C32). | Resolved |
+| U13 | Scope of failed-booking tracking: PDF excludes tracking attempts to book already-taken seats — confirm exclusion or add metric. | **Include "already_taken"** as a failure-reason metric in C35 reporting. | Resolved |
+
+## Remaining open details (deferred by decision — resolution stage: design/implementation)
+
+1. U4: money rounding policy for decimal ticket price — design stage.
+2. U8: refund edge cases and dispute handling for admin-cancelled showtimes — implementation stage.
+3. U10: Phase-2 payment gateway choice — implementation stage.
+4. U1: booking window boundary — open (recorded answer: booking allowed while strictly future, `starts_at > now`; not decided in this round).
+
+Non-essential unresolved details are deferred to design or implementation stages; no AI approvals invented (per Decision 2).
+
+## Consistency notes
+
+- PDF §16 vs D3: kept D3 — Reservation = booking; the C27 "group or booking ID" = the
+  Reservation ID of the purchased set (human answer, point 4, Q14).
+- C26/C30 aligned: `Expired` only; `Released` status removed per user decision.
+- PDF §24 vs U13 (recorded override, noted earlier): U13 recorded decision stands — already_taken metric included.
+- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D12 after applying approved decisions.

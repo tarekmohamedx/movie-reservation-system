@@ -1,0 +1,25 @@
+# Movie Reservation System — Agent Rules (Planning Phase)
+
+## Project overview
+
+Backend system for a movie reservation service. Users sign up/log in, browse movies and
+showtimes, reserve seats for a showtime, and manage their reservations. Admins manage
+movies/showtimes and produce reporting.
+Roadmap source: https://roadmap.sh/projects/movie-reservation-system
+
+## Current phase
+
+**Planning** — discovery, requirements, and decision capture are complete;
+implementation has NOT started.
+
+## Rules for AI agents working on this project
+
+- Do NOT implement features, write application source code, initialize the application,
+  or install packages — unless explicitly instructed otherwise by a human.
+- Always review `Requirements.md` and `Decision-Log.md` before proposing changes.
+- Ask for explicit human approval before changing approved decisions (A1–A4) or
+  confirmed rules (C1–C13).
+- Preserve the statuses in `Decision-Log.md`: confirmed (C1–C13), derived (D1–D9),
+  approved (A1–A4), open (U1–U6). Never silently turn an open decision into an
+  approved or confirmed one — propose it as a change request instead.
+- Report contradictions and gaps (see Requirements.md) instead of inventing requirements.
