@@ -1,0 +1,20 @@
+## .NET build output
+bin/
+obj/
+out/
+
+## User secrets / local settings
+appsettings.Development.json
+
+## IDE
+.vs/
+.idea/
+*.user
+*.suo
+
+## OS
+Thumbs.db
+.DS_Store
+
+## Misc
+New folder/

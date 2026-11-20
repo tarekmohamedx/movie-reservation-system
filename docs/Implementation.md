@@ -162,3 +162,11 @@ availability windows required on movie-at-cinema; seed admin = dev credentials.
 - `dotnet build` clean, `dotnet test` passing (unit tests added per sprint where
   feasible), migration applies cleanly, seed admin works, smoke test of the
   full booking flow (Sprint 5–6) passes.
+
+## Phase 2 (deferred) — React frontend
+
+Frontend UI is out of scope for Phase 1 (Requirements.md "Outside the initial
+scope"). Deferred to later sprints after Sprint 8, using React (Vite + React)
+consuming the .NET API: auth (signup/login), movie/showtime browsing, seat
+selection, reservations, admin flows. Sprints 9–11 to be planned once backend
+is stable.
