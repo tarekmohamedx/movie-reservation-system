@@ -22,3 +22,23 @@ public record ReservationResponse(
     decimal TotalPrice,
     string Currency,
     List<ReservationSeatResponse> Seats);
+
+/// <summary>C11: admin view of any user's reservation (adds owner identity).</summary>
+public record AdminReservationResponse(
+    Guid Id,
+    Guid UserId,
+    string Username,
+    string Email,
+    Guid ShowtimeId,
+    DateTime StartTime,
+    string MovieTitle,
+    Guid CinemaId,
+    string CinemaName,
+    Guid HallId,
+    string HallName,
+    ReservationStatus Status,
+    DateTime CreatedAt,
+    DateTime? ExpiresAt,
+    decimal TotalPrice,
+    string Currency,
+    List<ReservationSeatResponse> Seats);

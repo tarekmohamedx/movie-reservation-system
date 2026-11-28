@@ -1,6 +1,6 @@
 # Decision Log — Movie Reservation System
 
-**Status: Implementation (Sprints 1–7 complete).** Version 5 — records human answers for
+**Status: Implementation (Sprints 1–8 complete).** Version 6 — records human answers for
 point 4 (U1–U14), the D3 model shape, derived implementation decisions (D1–D19), and
 remaining small open details. Human-approved decisions (A1–A4) and confirmed rules
 (C1–C37) are unchanged.
@@ -79,6 +79,7 @@ remaining small open details. Human-approved decisions (A1–A4) and confirmed r
 | D17 | C21 duration-change auto-shift is the forward-only reschedule path: for each hall used by the movie, later showtimes shift just enough to respect D10 (previous start + own duration + 25 min); reservations follow the showtime by Id (C33); admin + affected users are queued for notification (C36). A shift that moves a showtime outside its C17 availability window rejects the whole update (400). | Derived (implementation, 2026-11-28) | C21 requires auto-shifting affected later showtimes; D10 gives the gap formula; C17 still constrains starts. A rejected plan avoids a partial/inconsistent reschedule. | Auto-reschedule, Notifications |
 | D18 | U5 blocks movie edits/deletes when active bookings exist (400), but a duration change is the approved C21/C33 reschedule path and remains allowed — with the D17 availability guard and notifications. Showtime delete already refuses showtimes with reservations. | Derived (implementation, 2026-11-28) | Reconciles U5 ("block changes/deletes with active bookings") with C21/C33 (duration change must shift showtimes and keep reservations valid). Duration change is the one sanctioned exception. | Movie management, Rescheduling |
 | D19 | C36 notifications use an outbox + SMTP: `NotificationOutboxService` enqueues recipient/subject/body + JSON context in the causing transaction; `NotificationDeliveryWorker` drains via `EmailSender`, marking rows Sent/Failed with attempt counts. No SMTP host is configured in dev, so rows stay `Pending` for inspection. | Derived (implementation, 2026-11-28) | Outbox pattern keeps notification writes atomic with the business change while delivery happens asynchronously. An unconfigured SMTP host distinguishes "not attempted" from a delivery failure. | Notifications |
+| D20 | Sprint 8 reporting aggregates from existing tables without new schema: capacity = hall seat count minus active (ReleasedAt IS NULL) holds; revenue = sum of `PriceLocked` of seats on Confirmed reservations (D11), grouped by currency and showtime; failed attempts = all `BookingAttempt` rows (U13) with reason labels. Admin reservations view reuses `ReservationResponse` shape plus owner identity. | Derived (implementation, 2026-11-28) | C11/C35/D11/U13 require reporting over data already captured in Sprints 5–7; no new entities or migrations are needed. Admin-only endpoints (C2); non-admin → 403. | Reporting |
 
 ## Resolved decisions — human answers recorded
 
@@ -114,14 +115,14 @@ Non-essential unresolved details are deferred to design or implementation stages
   Reservation ID of the purchased set (human answer, point 4, Q14).
 - C26/C30 aligned: `Expired` only; `Released` status removed per user decision.
 - PDF §24 vs U13 (recorded override, noted earlier): U13 recorded decision stands — already_taken metric included.
-- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D19 after applying approved decisions.
+- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D20 after applying approved decisions.
 - Sprint 7 reconciliation (D17/D18): U5 blocks edits/deletes with active bookings, while
   C21/C33 require duration changes to auto-shift showtimes and keep reservations valid;
   the duration change is the one sanctioned exception, guarded by C17 availability (D17).
 
 ## Implementation status
 
-- Sprints 1–7 complete and verified by LocalDB smoke tests; `dotnet build` → 0 warnings,
-  0 errors. Latest migration: `Sprint7_Cancellations_Notifications`.
+- Sprints 1–8 complete and verified by LocalDB smoke tests; `dotnet build` → 0 warnings,
+  0 errors. Latest migration: `Sprint7_Cancellations_Notifications` (no new migration in Sprint 8).
 - D13–D19 are derived implementation mechanisms, not new human-approved business rules;
   status changes to A1–A4, C1–C37 or human answers U1–U14 require explicit human approval.

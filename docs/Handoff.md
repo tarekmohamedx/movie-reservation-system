@@ -2,13 +2,14 @@
 
 ## State
 
-Backend Phase 1. **Sprints 1–7 complete.** Sprint 8 (admin reports + reservations view) is next.
+Backend Phase 1. **Sprints 1–8 complete.** All 8 planned sprints are done; backend is
+feature-complete for the roadmap. Phase 2 (React frontend) and deployment are deferred.
 Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of truth for rules.
 
 ## Done
 
 **Planning**
-- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D19 derived,
+- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D20 derived,
   U1–U14 resolved, remaining details deferred to design/implementation stages.
 - Planning audit applied: `Expired` is the only failure status (`Released` removed);
   cancellation grace period = 30 minutes; price + currency stored on **Showtime** (U14,
@@ -110,10 +111,12 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 | POST | `/payments/{reservationId}/receive`, `/payments/{reservationId}/fail` | Admin |
 | GET | `/health` | anonymous |
 | GET | `/tmdb/movies/{id}` | anonymous (dev/debug only) |
+| GET | `/reports/capacity`, `/reports/revenue`, `/reports/failed-booking-attempts` | Admin |
+| GET | `/admin/reservations` | Admin |
 
 ### Verified (2026-11-28, local run against LocalDB)
 
-`dotnet build` → 0 warnings, 0 errors. Smoke test results (Sprints 3–7):
+`dotnet build` → 0 warnings, 0 errors. Smoke test results (Sprints 3–8):
 
 **Sprint 3**
 - cinema create → 201; hall `rows=5, seatsPerRow=4` → 20 seats `A1..E4`;
@@ -167,6 +170,17 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 - outbox rows stay `Pending` with no SMTP host configured; no rows were sent.
 - `dotnet build` → 0 warnings, 0 errors.
 
+**Sprint 8**
+- `GET /reports/capacity` → per showtime reserved/available; a 2-seat confirmed booking
+  shows reserved=2, available=capacity-2; non-admin → 403.
+- `GET /reports/revenue` → D11 sum grouped by currency and showtime; confirmed seats
+  only (cancelled/expired excluded).
+- `GET /reports/failed-booking-attempts` → includes `already_taken` and `PaymentFailed`
+  (U13); filterable by reason (int), showtime, user, date range.
+- `GET /admin/reservations` → all reservations with owner identity; filterable by
+  status, user, showtime, movie, date; non-admin → 403.
+- `dotnet build` → 0 warnings, 0 errors.
+
 ## Decisions captured during implementation
 
 - Stack: .NET 10 + SQL Server (EF Core, LocalDB for dev).
@@ -193,6 +207,9 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
   approved C21 path and stays allowed (reconciles U5 with C21/C33).
 - D19: outbox payload carries recipient/subject/body + JSON context; the worker marks
   Sent/Failed with attempts. No SMTP host → no delivery attempt (dev inspection).
+- D20: Sprint 8 reporting aggregates from existing tables (no new schema): capacity =
+  hall seat count minus active holds; revenue = sum of PriceLocked on Confirmed
+  reservations (D11); failed attempts = all BookingAttempt rows (U13). Admin-only.
 
 ## Known issues / open items
 
@@ -213,11 +230,7 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 
 ## Next
 
-**Sprint 8 — admin reports & reservations view (C11, C35, D11, U13)** — requires explicit
-human approval before work starts.
-- `GET /reports/capacity` → seats reserved/available per showtime (C35, D2).
-- `GET /reports/revenue` → sum of locked ticket prices of Confirmed reservations (D11).
-- `GET /reports/failed-booking-attempts` → include `already_taken` (U13) and
-  `PaymentFailed` / `PendingExpired` (D14).
-- Admin reservations management view (C11).
-- Out of scope: CSV export, ad-hoc querying, phase-2 gateway (U10), refund disputes (U8).
+Backend Phase 1 is complete (Sprints 1–8). No further sprints are planned in the roadmap
+for the backend. Remaining deferred items (U4 money rounding, U8 reversal/disputes,
+U10 phase-2 gateway, CSV export, ad-hoc querying) stay open until a human scopes Phase 2.
+Phase 2 (React frontend) and deployment are out of scope for this phase.

@@ -1,4 +1,4 @@
-# Review Questions — Sprints 3–7 (Movie Reservation System)
+# Review Questions — Sprints 3–8 (Movie Reservation System)
 
 Saved for later practice. Each sprint's questions were added after that sprint.
 Each question is a scenario. Answers are at the bottom — cover them up first.
@@ -111,6 +111,29 @@ why is that not treated as a delivery failure?
 
 ---
 
+## Sprint 8 — extra questions
+
+**Q21. Capacity report (C35, D2, D13)**
+A showtime's hall has 26 seats. Two seats are held by a Pending reservation and
+one by a Confirmed reservation; a third reservation expired and released its seat.
+What does `GET /reports/capacity` show for `reserved` and `available`?
+
+**Q22. Revenue report (D11, C29, C26)**
+A Confirmed reservation with 2 seats at a locked price of 100 each is later
+cancelled by the user. Does its 200 still appear in `GET /reports/revenue`?
+What about a reservation that expired before payment?
+
+**Q23. Failed attempts report (C35, U13, D14)**
+Name the failure reasons that end up in `GET /reports/failed-booking-attempts`, and
+which of them come from a Sprint 6 payment flow vs a Sprint 5 booking flow.
+
+**Q24. Admin access (C2, C11, U12)**
+A regular user calls `GET /reports/capacity` and `GET /admin/reservations`. What
+status code, and why? Which report endpoint would an admin use to see every
+reservation across all users?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -192,3 +215,23 @@ by `NotificationOutboxService` (recipient/subject/body + JSON context), then
 `Sent`/`Failed` with attempt counts (D19). With no SMTP host configured in dev the
 worker does not attempt delivery, so rows stay `Pending` — that is "not attempted",
 not a failed send, and lets smoke tests inspect them.
+
+**Q21.** **reserved = 3, available = 23.** Capacity counts active holds only: the expired
+reservation's seat was released (`ReleasedAt` set, D6/D13), so it no longer counts.
+Pending + Confirmed seats (ReleasedAt IS NULL) = 3. Total 26 - 3 = 23 available.
+
+**Q22.** **No** — once the user cancels, the reservation becomes `Cancelled` (not
+`Confirmed`), so its seats drop out of the revenue sum (D11). An expired-before-payment
+reservation was never Confirmed, so it never contributed. Revenue only counts seats on
+reservations still in `Confirmed` status.
+
+**Q23.** `AlreadyTaken` (Sprint 5 booking flow — a race/seat clash logged in
+`ReservationController`), plus `Unavailable`, `ShowtimeClosed` (booking flow),
+`PaymentFailed` and `PendingExpired` (Sprint 6 payment flow — `PaymentController` /
+expiry worker). All five `BookingFailureReason` values can appear (U13 keeps
+`already_taken` as a metric).
+
+**Q24.** **403 Forbidden** on both — C2/C11 make reporting and the all-reservations view
+admin-only (U12: users book; admins view/manage). An admin uses `GET /admin/reservations`
+to see every reservation across all users (filterable by status, user, showtime, movie,
+date).

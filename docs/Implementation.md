@@ -201,25 +201,38 @@ U5 edit/delete block, and outbox + SMTP delivery verified by smoke test.
 
 ## Sprint 8 — Admin reports & reservations view (C11, C35, D11, U13) — 3–4h
 
+**Status: done (2026-11-28).** `ReportController` (capacity/revenue/failed-booking-attempts)
+and `AdminReservationController` (all reservations view) added; admin-only (403 for
+non-admins); verified by smoke test.
+
 - **Goal:** Admin reporting per C35/D11: seats reserved/available per showtime
   (C35); revenue = sum of locked ticket prices of confirmed reservations (D11);
   failed booking attempts incl. `already_taken` (U13); admin reservations
   management view (C11).
 - **Files/modules:**
   - `src/MovieReservationSystem.Api/Controllers/ReportController.cs`
-  - `src/MovieReservationSystem.Core/Services/ReportService.cs`
+    (`GET /reports/capacity`, `/reports/revenue`, `/reports/failed-booking-attempts`)
   - `src/MovieReservationSystem.Api/Controllers/AdminReservationController.cs`
-- **Definition of Done:** `GET /reports/capacity` → per showtime
-  reserved/available (C35); `GET /reports/revenue` → D11 sum;
-  `GET /reports/failed-booking-attempts` → includes `already_taken` (U13).
-- **Out of scope:** CSV export of reports; ad-hoc querying (design decision
-  during this sprint).
+    (`GET /admin/reservations`)
+  - `src/MovieReservationSystem.Api/Contracts/ReportContracts.cs`,
+    `ReservationContracts.cs` (AdminReservationResponse)
+- **Definition of Done:** `GET /reports/capacity` → per showtime reserved/available (C35);
+  `GET /reports/revenue` → D11 sum (grouped by currency + showtime);
+  `GET /reports/failed-booking-attempts` → includes `already_taken` (U13) and other
+  `BookingFailureReason` values; `GET /admin/reservations` → all reservations (admin only).
+- **Verified:** capacity → 2 reserved / 24 available on a 2-seat confirmed booking;
+  revenue → 200 for that showtime, totals grouped by currency; failed attempts →
+  `already_taken` and `PaymentFailed` present and filterable by reason; admin
+  reservations → count 2 with owner username; non-admin → 403 on both report and
+  admin-reservation endpoints. `dotnet build` → 0 warnings, 0 errors.
+- **Out of scope:** CSV export of reports; ad-hoc querying; phase-2 gateway (U10);
+  refund disputes (U8).
 
 ## Overall DoD (across sprints)
 
 - `dotnet build` clean, `dotnet test` passing (unit tests added per sprint where
   feasible), migration applies cleanly, seed admin works, smoke test of the
-  full booking flow (Sprints 5–7: holds, payments, cancellation/reschedule) passes.
+  full booking flow (Sprints 5–8: holds, payments, cancellation/reschedule, reporting) passes.
 
 ## Phase 2 (deferred) — React frontend
 
