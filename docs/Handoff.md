@@ -230,6 +230,6 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 
 ## Next
 
-Backend Phase 1 complete (Sprints 1–8). **Phase 2 Sprint 9 done** (frontend shell +
-auth + CORS). Sprints 10–11 (browsing/booking, admin UI) and Track B (Sprints 12–13)
-remain. API runs on :5000, Vite dev server on :5173.
+Backend Phase 1 complete (Sprints 1–8). **Phase 2 Sprints 9–10 done** (frontend shell +
+auth + CORS + movie browsing, seat selection, booking, my reservations, cancel; MiniMax
+design system). Sprint 11 (admin UI) and Track B (Sprints 12–13) remain.

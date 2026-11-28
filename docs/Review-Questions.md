@@ -1,4 +1,4 @@
-# Review Questions — Sprints 3–9 (Movie Reservation System)
+# Review Questions — Sprints 3–10 (Movie Reservation System)
 
 Saved for later practice. Each sprint's questions were added after that sprint.
 Each question is a scenario. Answers are at the bottom — cover them up first.
@@ -151,6 +151,23 @@ unauthenticated user visits `/reservations`?
 
 ---
 
+## Sprint 10 — extra questions (booking flow)
+
+**Q28. Movies by date (C8, Sprint 10)**
+`GET /movies?date=2026-11-30` returns only movies that have a showtime on that
+date, and each movie includes its showtimes for that day. What does the frontend
+MoviesPage use this for?
+
+**Q29. Seat selection (C9, C12, U2, Sprint 10)**
+A user selects 2 seats and one is taken by someone else mid-request. What status
+code comes back, and what does the UI do with the response?
+
+**Q30. Cancellation (C10, D7, Sprint 10)**
+In "My reservations", the Cancel button appears for Pending and Confirmed
+reservations. What happens if a user tries to cancel 25 minutes before showtime?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -264,3 +281,14 @@ interceptor clears both keys and redirects to `/login`.
 **Q27.** `/admin` is wrapped in `ProtectedRoute adminOnly`: a non-admin is redirected to
 `/`. `/reservations` is wrapped in `ProtectedRoute`: an unauthenticated user is
 redirected to `/login` (with the original location saved for post-login return).
+
+**Q28.** It populates the movie grid for the chosen date: each movie card shows its
+title, duration, genres, and a row of showtime chips (time · hall · price) that
+navigate to the seat-selection page, passing price/currency via router state.
+
+**Q29.** **409 Conflict** with `takenSeatIds`/`takenSeats`. The UI shows an error listing
+the taken seats, refreshes the seat grid, and clears the selection so the user can
+re-pick.
+
+**Q30.** The API returns **400** "Cancellation is only allowed until 30 minutes before
+showtime." (D7) and the reservation is unchanged; the UI surfaces the error message.

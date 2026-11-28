@@ -29,7 +29,7 @@ public class ReservationController : ControllerBase
         var query = _db.Reservations.Where(r => r.UserId == userId);
         if (status.HasValue) query = query.Where(r => r.Status == status.Value);
 
-        var items = await Project(query).OrderByDescending(r => r.CreatedAt).ToListAsync(ct);
+        var items = await Project(query.OrderByDescending(r => r.CreatedAt)).ToListAsync(ct);
         return Ok(items);
     }
 

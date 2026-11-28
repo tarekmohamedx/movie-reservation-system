@@ -271,15 +271,24 @@ auth (signup/login), token storage, protected routes, layout, CORS on the API.
 
 #### Sprint 10 — User booking flow (browsing + reservations) — 4h
 
+**Status: done (2026-11-28).** MoviesPage (date filter, showtime chips), SeatSelectionPage
+(seat grid, selection, booking), MyReservationsPage (list + cancel), wired to the API.
+Design system (MiniMax) applied via `index.css` tokens + DM Sans. Also fixed a latent
+backend bug: `GET /reservations` failed to translate (OrderByDescending on the projected
+DTO); moved the sort to the source query.
+
 - **Goal:** End-to-end user journey: browse → select showtime → pick seats → book → manage reservations.
 - **Files/modules:**
-  - `frontend/src/pages/movies/` (list, detail, showtimes by date)
-  - `frontend/src/pages/showtimes/` (seat map, availability)
-  - `frontend/src/pages/reservations/` (create, my reservations, cancel with D7 guard)
-  - `frontend/src/components/SeatGrid.tsx`
-- **Definition of Done:** a user can sign up, browse movies for a date, view seats,
-  book 1+ seats (all-or-nothing), see the booking in "My reservations", and cancel
+  - `frontend/src/api/{movies,showtimes,reservations}.ts`
+  - `frontend/src/pages/{MoviesPage,SeatSelectionPage,MyReservationsPage}.tsx`
+  - `frontend/src/index.css` (MiniMax design tokens: DM Sans, colors, radii, spacing, pills, seat grid, cards)
+  - `src/MovieReservationSystem.Api/Controllers/ReservationController.cs` (sort fix)
+- **Definition of Done:** a user can browse movies for a date, pick a showtime, select
+  seats, book (all-or-nothing), see the booking in "My reservations", and cancel
   within the 30-min window; 409 on taken seats surfaces the taken seat labels.
+- **Verified:** end-to-end flow (login → movies → seats → book → list → cancel) passes
+  against the API; `npm run build` (tsc + vite, 94 modules, 0 errors);
+  `dotnet build` 0 warnings, 0 errors.
 - **Out of scope:** admin flows (Sprint 11); payment gateway UI (U10).
 
 #### Sprint 11 — Admin flows + reports UI — 4h
