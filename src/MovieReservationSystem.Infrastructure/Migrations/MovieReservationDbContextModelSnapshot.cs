@@ -121,6 +121,27 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                     b.ToTable("Movies");
                 });
 
+            modelBuilder.Entity("MovieReservationSystem.Core.Entities.MovieAvailability", b =>
+                {
+                    b.Property<Guid>("MovieId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CinemaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AvailableFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("AvailableUntil")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("MovieId", "CinemaId");
+
+                    b.HasIndex("CinemaId");
+
+                    b.ToTable("MovieAvailabilities");
+                });
+
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.MovieGenre", b =>
                 {
                     b.Property<Guid>("MovieId")
@@ -362,6 +383,25 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                     b.Navigation("Cinema");
                 });
 
+            modelBuilder.Entity("MovieReservationSystem.Core.Entities.MovieAvailability", b =>
+                {
+                    b.HasOne("MovieReservationSystem.Core.Entities.Cinema", "Cinema")
+                        .WithMany("MovieAvailabilities")
+                        .HasForeignKey("CinemaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MovieReservationSystem.Core.Entities.Movie", "Movie")
+                        .WithMany("Availabilities")
+                        .HasForeignKey("MovieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cinema");
+
+                    b.Navigation("Movie");
+                });
+
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.MovieGenre", b =>
                 {
                     b.HasOne("MovieReservationSystem.Core.Entities.Genre", "Genre")
@@ -463,6 +503,8 @@ namespace MovieReservationSystem.Infrastructure.Migrations
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Cinema", b =>
                 {
                     b.Navigation("Halls");
+
+                    b.Navigation("MovieAvailabilities");
                 });
 
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Genre", b =>
@@ -477,6 +519,8 @@ namespace MovieReservationSystem.Infrastructure.Migrations
 
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Movie", b =>
                 {
+                    b.Navigation("Availabilities");
+
                     b.Navigation("MovieGenres");
                 });
 

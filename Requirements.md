@@ -153,7 +153,8 @@ The user can view the full details of any ticket.
 - **Example:** a ticket bought at 100 EGP stays 100 EGP even if the admin later raises
   the showtime price to 120 EGP. Only new bookings use the new price.
 - This design leaves room for future seat types, such as VIP pricing.
-- Stored as **decimal + currency** (currency field on Movie; rounding policy TBD — U4).
+- Stored as **decimal + currency**, both on the **Showtime** (approved — Decision Log U14;
+  this supersedes the earlier "currency field on Movie" wording). Rounding policy TBD — U4.
 
 ## Reservation Status
 

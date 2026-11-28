@@ -88,6 +88,7 @@ the D3 model shape, and remaining small open details.
 | U11 | Seat count range per booking (min/max; multi-select implied by PDF). | **Any subset of available seats** — max = availability; no additional min/max rules. | Resolved |
 | U12 | Admin reservation rights: admins manage reservations (C37), but unclear whether admins can also reserve seats (PDF §12 flow is user-centric). | **View-only** — users book (C9); admins view/manage/override (C37, C32). | Resolved |
 | U13 | Scope of failed-booking tracking: PDF excludes tracking attempts to book already-taken seats — confirm exclusion or add metric. | **Include "already_taken"** as a failure-reason metric in C35 reporting. | Resolved |
+| U14 | Where are ticket price and currency stored — on Movie (Requirements.md wording) or on Showtime (Implementation.md plan)? | **Showtime** — price + currency are stored per showtime (`Showtime.Price`, `Showtime.Currency`); admin sets the showtime price. Requirements.md §Ticket Price updated to match. | Resolved (approved) |
 
 ## Remaining open details (deferred by decision — resolution stage: design/implementation)
 

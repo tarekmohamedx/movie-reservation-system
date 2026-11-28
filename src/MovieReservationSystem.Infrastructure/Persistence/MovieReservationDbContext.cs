@@ -14,6 +14,7 @@ public class MovieReservationDbContext : DbContext
     public DbSet<Movie> Movies => Set<Movie>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<MovieGenre> MovieGenres => Set<MovieGenre>();
+    public DbSet<MovieAvailability> MovieAvailabilities => Set<MovieAvailability>();
     public DbSet<Showtime> Showtimes => Set<Showtime>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<ReservationSeat> ReservationSeats => Set<ReservationSeat>();
@@ -40,6 +41,14 @@ public class MovieReservationDbContext : DbContext
         modelBuilder.Entity<Hall>(e =>
         {
             e.HasOne(h => h.Cinema).WithMany(c => c.Halls).HasForeignKey(h => h.CinemaId);
+        });
+
+        modelBuilder.Entity<MovieAvailability>(e =>
+        {
+            e.HasKey(a => new { a.MovieId, a.CinemaId });
+            e.HasOne(a => a.Movie).WithMany(m => m.Availabilities).HasForeignKey(a => a.MovieId);
+            e.HasOne(a => a.Cinema).WithMany(c => c.MovieAvailabilities).HasForeignKey(a => a.CinemaId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Seat>(e =>

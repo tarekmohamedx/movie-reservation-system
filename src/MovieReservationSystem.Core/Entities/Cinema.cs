@@ -7,4 +7,5 @@ public class Cinema
     public string Address { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public ICollection<Hall> Halls { get; set; } = new List<Hall>();
+    public ICollection<MovieAvailability> MovieAvailabilities { get; set; } = new List<MovieAvailability>();
 }

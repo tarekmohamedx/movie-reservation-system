@@ -2,11 +2,13 @@
 
 8 dependency-ordered sprints of 2–4 hours. Decisions baked in (user answers):
 stack = .NET + SQL Server; notifications = outbox table + SMTP email; ticket price
-+ currency stored on Showtime (user choice — note: Requirements.md §Ticket Price says
-"currency field on Movie"; confirm this change); TMDB integration in Sprint 1;
++ currency stored on Showtime (confirmed 2026-11-28 as U14 — Requirements.md §Ticket Price
+updated to match); TMDB integration in Sprint 1;
 availability windows required on movie-at-cinema; seed admin = dev credentials.
 
 ## Sprint 1 — Data model, migrations, seed admin, TMDB client — 2–4h
+
+**Status: done.**
 
 - **Goal:** Greenfield .NET solution skeleton; complete persistent data model;
   migrations against SQL Server; seed admin (C13); TMDB client module ready.
@@ -31,6 +33,8 @@ availability windows required on movie-at-cinema; seed admin = dev credentials.
 
 ## Sprint 2 — Auth & authorization (C1, C2, C3) — 3–4h
 
+**Status: done.**
+
 - **Goal:** Sign up / log in (C1); password hashing + JWT tokens; role claims;
   admin-only guards; admin promotion restricted to admins (C2, C3).
 - **Files/modules:**
@@ -50,6 +54,9 @@ availability windows required on movie-at-cinema; seed admin = dev credentials.
   refresh tokens (decide during implementation).
 
 ## Sprint 3 — Cinemas, halls, seat generation, movies, genres, availability — 3–4h
+
+**Status: done (2026-11-28).** Seats generated from `rowSizes` or `rows` × `seatsPerRow`;
+`MovieAvailability` entity + migration added.
 
 - **Goal:** Admin CRUD cinematic structure (C14); hall creation with generated seats
   from rows × seats-per-row (C14, C19); movies with title/description/poster/duration/
