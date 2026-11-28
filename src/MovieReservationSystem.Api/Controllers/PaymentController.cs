@@ -208,5 +208,6 @@ public class PaymentController : ControllerBase
 
     private static PaymentResponse Project(Payment p) => new(
         p.Id, p.ReservationId, p.Amount, p.Currency, p.Status,
-        p.ReceiptNumber, p.FailureReason, p.ReceivedAt);
+        p.ReceiptNumber, p.FailureReason, p.ReceivedAt,
+        p.IsRefunded, p.RefundedAmount, p.RefundedAt);
 }

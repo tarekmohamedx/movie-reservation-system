@@ -17,4 +17,7 @@ public record PaymentResponse(
     string Status,
     string? ReceiptNumber,
     string? FailureReason,
-    DateTime ReceivedAt);
+    DateTime ReceivedAt,
+    bool IsRefunded,
+    decimal? RefundedAmount,
+    DateTime? RefundedAt);

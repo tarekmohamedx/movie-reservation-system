@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MovieReservationSystem.Api.Contracts;
 using MovieReservationSystem.Core.Entities;
 using MovieReservationSystem.Core.Services;
+using MovieReservationSystem.Infrastructure.Notifications;
 using MovieReservationSystem.Infrastructure.Persistence;
 
 namespace MovieReservationSystem.Api.Controllers;
@@ -13,8 +14,13 @@ namespace MovieReservationSystem.Api.Controllers;
 public class ShowtimeController : ControllerBase
 {
     private readonly MovieReservationDbContext _db;
+    private readonly NotificationOutboxService _notifications;
 
-    public ShowtimeController(MovieReservationDbContext db) => _db = db;
+    public ShowtimeController(MovieReservationDbContext db, NotificationOutboxService notifications)
+    {
+        _db = db;
+        _notifications = notifications;
+    }
 
     [HttpGet]
     public async Task<IActionResult> List(
@@ -36,7 +42,8 @@ public class ShowtimeController : ControllerBase
             .OrderBy(s => s.StartTime)
             .Select(s => new ShowtimeResponse(
                 s.Id, s.MovieId, s.Movie.Title, s.HallId, s.Hall.Name,
-                s.Hall.CinemaId, s.Hall.Cinema.Name, s.StartTime, s.Price, s.Currency, s.CreatedAt))
+                s.Hall.CinemaId, s.Hall.Cinema.Name, s.StartTime, s.Price, s.Currency, s.CreatedAt,
+                s.IsCancelled, s.CancelledAt))
             .ToListAsync(ct);
 
         return Ok(showtimes);
@@ -51,7 +58,8 @@ public class ShowtimeController : ControllerBase
             .Include(s => s.Hall).ThenInclude(h => h.Cinema)
             .Select(s => new ShowtimeResponse(
                 s.Id, s.MovieId, s.Movie.Title, s.HallId, s.Hall.Name,
-                s.Hall.CinemaId, s.Hall.Cinema.Name, s.StartTime, s.Price, s.Currency, s.CreatedAt))
+                s.Hall.CinemaId, s.Hall.Cinema.Name, s.StartTime, s.Price, s.Currency, s.CreatedAt,
+                s.IsCancelled, s.CancelledAt))
             .FirstOrDefaultAsync(ct);
 
         return showtime is null
@@ -130,10 +138,74 @@ public class ShowtimeController : ControllerBase
             .Include(s => s.Hall).ThenInclude(h => h.Cinema)
             .Select(s => new ShowtimeResponse(
                 s.Id, s.MovieId, s.Movie.Title, s.HallId, s.Hall.Name,
-                s.Hall.CinemaId, s.Hall.Cinema.Name, s.StartTime, s.Price, s.Currency, s.CreatedAt))
+                s.Hall.CinemaId, s.Hall.Cinema.Name, s.StartTime, s.Price, s.Currency, s.CreatedAt,
+                s.IsCancelled, s.CancelledAt))
             .FirstAsync(ct);
 
         return CreatedAtAction(nameof(Get), new { id = showtime.Id }, created);
+    }
+
+    /// <summary>
+    /// C32: admin cancels a showtime. Affected reservations become ShowtimeCancelled,
+    /// seats are released (D6), confirmed payments get a full offline refund (U8), and
+    /// affected users are queued for notification (C36). The showtime stays for history.
+    /// </summary>
+    [HttpPost("{id:guid}/cancel")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
+    {
+        var showtime = await _db.Showtimes
+            .Include(s => s.Movie)
+            .Include(s => s.Hall).ThenInclude(h => h.Cinema)
+            .FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (showtime is null) return NotFound(new { error = "Showtime not found." });
+        if (showtime.IsCancelled) return Conflict(new { error = "Showtime is already cancelled." });
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var now = DateTime.UtcNow;
+        showtime.IsCancelled = true;
+        showtime.CancelledAt = now;
+
+        var reservations = await _db.Reservations
+            .Include(r => r.Seats)
+            .Where(r => r.ShowtimeId == id
+                        && (r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed))
+            .ToListAsync(ct);
+        foreach (var reservation in reservations)
+        {
+            reservation.Status = ReservationStatus.ShowtimeCancelled;
+            foreach (var seat in reservation.Seats.Where(s => s.ReleasedAt is null))
+                seat.ReleasedAt = now;
+        }
+
+        var reservationIds = reservations.Select(r => r.Id).ToList();
+        var payments = reservationIds.Count == 0
+            ? new List<Payment>()
+            : await _db.Payments
+                .Where(p => reservationIds.Contains(p.ReservationId)
+                            && p.Status == PaymentService.Received && !p.IsRefunded)
+                .ToListAsync(ct);
+        foreach (var payment in payments)
+        {
+            payment.IsRefunded = true;
+            payment.RefundedAmount = payment.Amount;
+            payment.RefundedAt = now;
+            payment.RefundReason = "Showtime cancelled by admin.";
+        }
+
+        var userIds = reservations.Select(r => r.UserId).Distinct().ToList();
+        var users = userIds.Count == 0
+            ? new List<User>()
+            : await _db.Users.Where(u => userIds.Contains(u.Id)).ToListAsync(ct);
+        foreach (var user in users)
+            _notifications.EnqueueUserShowtimeCancelled(
+                user.Email, id, showtime.Movie.Title, showtime.Hall.Cinema.Name, showtime.Hall.Name,
+                showtime.StartTime, reservations.Count(r => r.UserId == user.Id));
+
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Ok(new ShowtimeCancelResponse(id, reservations.Count, payments.Count, users.Count));
     }
 
     [HttpDelete("{id:guid}")]

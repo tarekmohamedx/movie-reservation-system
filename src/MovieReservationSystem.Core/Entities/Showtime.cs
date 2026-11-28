@@ -12,4 +12,8 @@ public class Showtime
     public decimal Price { get; set; }
     public string Currency { get; set; } = "EGP";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    // C32: an admin-cancelled showtime is kept for history (C22) rather than deleted.
+    public bool IsCancelled { get; set; }
+    public DateTime? CancelledAt { get; set; }
 }

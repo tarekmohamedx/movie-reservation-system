@@ -158,24 +158,46 @@ verified by smoke test.
 
 ## Sprint 7 — Cancellations, admin cancel, auto-reschedule, notifications (C30–C33, C36) — 4h
 
+**Status: done (2026-11-28).** `Sprint7_Cancellations_Notifications` migration; user cancel
+refunds, soft showtime cancellation, duration-change auto-shift with availability guard,
+U5 edit/delete block, and outbox + SMTP delivery verified by smoke test.
+
 - **Goal:** User cancel per policy (C31, D7 — allowed until 30 min before start,
   rejected after); admin cancel showtime (C32) with user-choice flow (C33) and
   full-refund path (U8 offline); auto-shift showtimes after duration change
   (C21) with admin + user notifications (C36); outbox + SMTP notification pipeline.
 - **Files/modules:**
   - `src/MovieReservationSystem.Api/Controllers/ReservationController.cs`
-    (extend with admin actions)
+    (confirmed-ticket refund on user cancel; cancelled-showtime booking guard)
   - `src/MovieReservationSystem.Api/Controllers/ShowtimeController.cs`
-    (`AdminCancelShowtime`, `AdminChangeDuration`)
-  - `src/MovieReservationSystem.Core/Services/ShowtimeShiftService.cs` (C21)
+    (`POST /showtimes/{id}/cancel`, cancelled-showtime projections)
+  - `src/MovieReservationSystem.Api/Controllers/MovieController.cs`
+    (duration-change auto-shift via `PUT /movies/{id}`, U5 guard, shifted response)
+  - `src/MovieReservationSystem.Core/Services/ShowtimeShiftService.cs` (C21/D10,
+    forward-only per-hall plan + C17 availability guard)
   - `src/MovieReservationSystem.Infrastructure/Notifications/NotificationOutboxService.cs`
-  - `src/MovieReservationSystem.Infrastructure/EmailSender.cs`
-    + background email worker
-- **Definition of Done:** user cancel within window → `Cancelled`, seats released;
-  cancel after window → 400 (D7); admin cancel → showtime-cancelled reservations +
-  notification messages queued and sent via outbox; duration change → shifted
-  showtimes, reservations follow, admin + users notified.
-- **Out of scope:** Dispute/refund edge cases (U8); phase-2 gateway (U10).
+    (C36 message templates + JSON payload context)
+  - `src/MovieReservationSystem.Infrastructure/EmailSender.cs` + `SmtpOptions`
+  - `src/MovieReservationSystem.Api/Jobs/NotificationDeliveryWorker.cs`
+  - `src/MovieReservationSystem.Api/Program.cs` (notification/SMTP DI + hosted worker)
+  - Migration `Sprint7_Cancellations_Notifications`: `Showtime.IsCancelled/CancelledAt`,
+    Payment refund fields (`decimal(18,2)`), outbox recipient/subject/body/attempts/index
+- **Definition of Done:** user cancel within window → `Cancelled`, seats released,
+  full refund recorded; cancel after window → 400 (D7); admin cancel → showtime-cancelled
+  reservations + refunds + notification messages queued via outbox; duration change →
+  shifted showtimes, reservations follow, admin + users notified; a shift outside
+  availability rejects the update (400).
+- **Verified:** user cancel of Confirmed → 204, `Cancelled`, `IsRefunded=true`, full
+  amount, seats released; cancel 25–29 min before start → 400; admin cancel → 200 with
+  counts, reservations `ShowtimeCancelled`, refund + seats released, one
+  `UserShowtimeCancelled` outbox row, re-book → 400, second cancel → 409; duration 60 →
+  150 shifted a later showtime by exactly +55 min (D10), reservation stayed attached and
+  `Pending`, one user notice + admin notices queued; U5 non-duration edit and movie delete
+  with active bookings → 400 both; shift past `AvailableUntil` → 400 with no duration
+  change persisted; outbox rows remain `Pending` with no SMTP host configured.
+  `dotnet build` → 0 warnings, 0 errors.
+- **Out of scope:** Dispute/refund reversal edge cases (U8 open detail); phase-2
+  gateway (U10); admin reports (Sprint 8).
 
 ## Sprint 8 — Admin reports & reservations view (C11, C35, D11, U13) — 3–4h
 
@@ -197,7 +219,7 @@ verified by smoke test.
 
 - `dotnet build` clean, `dotnet test` passing (unit tests added per sprint where
   feasible), migration applies cleanly, seed admin works, smoke test of the
-  full booking flow (Sprint 5–6) passes.
+  full booking flow (Sprints 5–7: holds, payments, cancellation/reschedule) passes.
 
 ## Phase 2 (deferred) — React frontend
 

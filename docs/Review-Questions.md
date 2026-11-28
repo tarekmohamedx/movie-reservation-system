@@ -1,4 +1,4 @@
-# Review Questions — Sprints 3–5 (Movie Reservation System)
+# Review Questions — Sprints 3–7 (Movie Reservation System)
 
 Saved for later practice. Each sprint's questions were added after that sprint.
 Each question is a scenario. Answers are at the bottom — cover them up first.
@@ -85,6 +85,32 @@ gets written for the report.
 
 ---
 
+## Sprint 7 — extra questions
+
+**Q17. User cancel of a paid ticket (U8, D16, D7)**
+A user cancels a Confirmed reservation 45 minutes before showtime. What is recorded
+on the Payment, what status does the reservation get, and what is released?
+Would a cancel 25 minutes before showtime behave differently?
+
+**Q18. Admin cancels a showtime (C32, D15, D16, C30)**
+An admin cancels a showtime that has two Confirmed reservations. What happens to
+the showtime row, the reservations, the seats, the payments, and the outbox?
+What happens if the admin tries to cancel a second time, or a user tries to book
+that showtime afterwards?
+
+**Q19. Duration change & auto-shift (C21, D10, D17, C17, C33, D18)**
+A movie's duration changes from 60 to 150 minutes. It has a 20:00 showtime and a
+22:00 showtime in the same hall (availability until 23:59), and the 22:00 one has a
+booking. Where does the 22:00 showtime move, and what happens to the booking?
+Name two things that would make the whole update fail with 400.
+
+**Q20. Notifications (C36, D19)**
+Where are reschedule/cancellation notifications written, and how are they delivered?
+The dev environment has no SMTP host configured — what state are the rows in, and
+why is that not treated as a delivery failure?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -139,3 +165,30 @@ endpoint cannot both win.
 **Q16.** Reservation → **`Expired`** (never `Released`); seats are freed via `ReleasedAt`
 (D6). A `Payment` row with `Status = Failed` plus a `BookingAttempt` with reason
 `PaymentFailed` are stored for the C35/U13 report.
+
+**Q17.** 45 min → **204**: reservation → `Cancelled` (2), seats released (D6), and the
+original `Payment` is marked `IsRefunded=true` with the full `RefundedAmount` and a
+reason (D16 — phase-1 offline refund, no external money movement). 25 min → **400**
+`"Cancellation is only allowed until 30 minutes before showtime."` (D7) — no changes:
+status, Payment and seats stay as they were.
+
+**Q18.** The showtime is **soft-cancelled** (`IsCancelled=true`, `CancelledAt` set), not
+deleted (D15). Both reservations → `ShowtimeCancelled` (4), their seats are released,
+and each Confirmed payment is refunded (D16). One `UserShowtimeCancelled` outbox row is
+queued per affected user (C36/D19). A second cancel → **409**; a later booking attempt →
+**400** because cancelled showtimes cannot be booked.
+
+**Q19.** The 22:00 showtime moves to **20:00 + 150 + 25 = 22:55** (D10 block of the
+earlier showtime, using its own duration). The booking stays attached to the same
+showtime Id and is still `Pending` (C33/D17); admin + user notices are queued (C36).
+The whole `PUT /movies/{id}` fails with **400** if (a) the shifted start would exceed
+the movie's `AvailableUntil` at that cinema (C17/D17), or (b) there are active bookings
+and the request is *not* a duration change — then U5/D18 blocks the edit/delete. In
+case (a) the stored duration is unchanged (atomic rejection).
+
+**Q20.** Messages are written to `NotificationOutboxes` inside the causing transaction
+by `NotificationOutboxService` (recipient/subject/body + JSON context), then
+`NotificationDeliveryWorker` drains them via `EmailSender` (SMTP), marking rows
+`Sent`/`Failed` with attempt counts (D19). With no SMTP host configured in dev the
+worker does not attempt delivery, so rows stay `Pending` — that is "not attempted",
+not a failed send, and lets smoke tests inspect them.

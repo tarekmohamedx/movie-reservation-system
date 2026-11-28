@@ -2,14 +2,13 @@
 
 ## State
 
-Backend Phase 1. **Sprints 1–6 complete.** Sprint 7 (cancellations, admin cancel,
-auto-reschedule, notifications) is next.
+Backend Phase 1. **Sprints 1–7 complete.** Sprint 8 (admin reports + reservations view) is next.
 Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of truth for rules.
 
 ## Done
 
 **Planning**
-- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D14 derived,
+- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D19 derived,
   U1–U14 resolved, remaining details deferred to design/implementation stages.
 - Planning audit applied: `Expired` is the only failure status (`Released` removed);
   cancellation grace period = 30 minutes; price + currency stored on **Showtime** (U14,
@@ -24,6 +23,26 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 **Sprint 2 — auth & authorization**
 - `POST /account/signup`, `POST /account/login` (JWT with role claims), password hashing.
 - `POST /users/{id}/promote` — Admin only (C3).
+
+**Sprint 7 — cancellations, admin cancel, auto-reschedule, notifications**
+- User cancellation of a Confirmed ticket records a full offline refund on the original
+  Payment (U8/D16); Pending holds just release seats (D6).
+- `POST /showtimes/{id}/cancel` (Admin, C32): soft-cancels the showtime (D15), sets affected
+  Pending/Confirmed reservations to `ShowtimeCancelled`, releases seats, refunds confirmed
+  payments, and queues one user notification per affected user (C36). Re-booking is blocked;
+  a second cancel → 409.
+- Duration change via `PUT /movies/{id}` now auto-shifts conflicting future showtimes in
+  all halls used by that movie (C21/D10, D17): forward-only, per hall, using each showtime's
+  own duration + 25-min break. Reservations follow the showtime by Id (C33); admin + users
+  are queued for notification. A shift outside C17 availability is rejected (400).
+- U5 (D18): movie edits/deletes with active bookings → 400; duration change stays allowed
+  as the approved C21 reschedule path. Showtime delete already refuses showtimes with any
+  reservations.
+- Outbox + SMTP delivery: `NotificationOutboxService` queues rows in the causing
+  transaction; `NotificationDeliveryWorker` drains via `EmailSender`, marking Sent/Failed
+  with attempts (C36/D19). No SMTP host in dev → rows remain Pending for inspection.
+- Migration `Sprint7_Cancellations_Notifications` (Showtime.IsCancelled/CancelledAt,
+  Payment refund fields, outbox recipient/subject/body/attempts/index).
 
 **Sprint 6 — payment + status transitions**
 - `POST /payments/{reservationId}/receive` (Admin, D14): records an offline receipt
@@ -82,7 +101,8 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 | GET | `/movies/tmdb/search?query=` | Admin |
 | POST/PUT/DELETE | `/movies`, `/movies/{id}` | Admin |
 | GET | `/showtimes`, `/showtimes/{id}`, `/showtimes/{id}/seats` | anonymous |
-| POST/DELETE | `/showtimes`, `/showtimes/{id}` | Admin |
+| POST | `/showtimes`, `/showtimes/{id}/cancel` | Admin |
+| DELETE | `/showtimes/{id}` | Admin |
 | GET | `/movies?date=YYYY-MM-DD` | anonymous |
 | GET/POST | `/reservations` | authenticated user (admin: view only) |
 | GET/DELETE | `/reservations/{id}` | owner or Admin |
@@ -93,7 +113,7 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 
 ### Verified (2026-11-28, local run against LocalDB)
 
-`dotnet build` → 0 warnings, 0 errors. Smoke test results (Sprints 3–6):
+`dotnet build` → 0 warnings, 0 errors. Smoke test results (Sprints 3–7):
 
 **Sprint 3**
 - cinema create → 201; hall `rows=5, seatsPerRow=4` → 20 seats `A1..E4`;
@@ -135,12 +155,25 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
   late `receive` → 409 with no payment row created.
 - revenue SQL over confirmed locked prices works (D11).
 
+**Sprint 7**
+- user cancel of Confirmed → 204, status `Cancelled` (2), `IsRefunded=true`, full amount,
+  seats released; cancel 25–29 min before start → 400 (D7).
+- admin cancel → 200 with counts; reservations → `ShowtimeCancelled` (4), refund + seats
+  released, one `UserShowtimeCancelled` outbox row, re-book → 400, second cancel → 409.
+- duration 60 → 150 shifted a later showtime by exactly +55 min (D10), reservation stayed
+  attached and `Pending`, one user notice + admin notices queued.
+- U5: non-duration edit and movie delete with active bookings → 400 (both).
+- shift past `AvailableUntil` → 400 with no duration change persisted (C17).
+- outbox rows stay `Pending` with no SMTP host configured; no rows were sent.
+- `dotnet build` → 0 warnings, 0 errors.
+
 ## Decisions captured during implementation
 
 - Stack: .NET 10 + SQL Server (EF Core, LocalDB for dev).
 - Ticket price + currency on **Showtime** (`Showtime.Price`, `Showtime.Currency`), not Movie — U14.
 - TMDB API key lives in the `Tmdb__ApiKey` environment variable, never in the repo.
-- Notifications: outbox table + SMTP (Sprint 7).
+- Notifications: outbox table + SMTP delivery (`NotificationDeliveryWorker`), with no SMTP
+  host configured in dev (rows remain Pending).
 - Availability windows are mandatory on movie create/edit (C17).
 - D13: DB-level uniqueness via denormalised `ShowtimeId` + nullable `ReleasedAt` on
   `ReservationSeat`, filtered index `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL`.
@@ -149,32 +182,42 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 - D14: phase-1 offline receipts are admin-recorded (`receive` / `fail`); conditional
   status updates stop the expiry worker overwriting a confirmation. Self-confirmation
   by a user would bypass the payment gate (U3); U10 phase 2 remains open.
+- D15: showtime cancellation is soft (`IsCancelled`/`CancelledAt`) so history survives;
+  affected active reservations become `ShowtimeCancelled`, seats released.
+- D16: U8 full refunds are recorded on the original Payment (`IsRefunded`, amount, time,
+  reason) for user cancellation of Confirmed tickets and admin showtime cancellation.
+  Reversals/disputes remain open.
+- D17: C21 shifts forward only, per hall, using each showtime's own duration + 25 min;
+  reservations follow by Id; a shift outside C17 availability rejects the update.
+- D18: U5 blocks movie edits/deletes with active bookings, but the duration change is the
+  approved C21 path and stays allowed (reconciles U5 with C21/C33).
+- D19: outbox payload carries recipient/subject/body + JSON context; the worker marks
+  Sent/Failed with attempts. No SMTP host → no delivery attempt (dev inspection).
 
 ## Known issues / open items
 
-1. **C21 auto-shift is not implemented yet** (planned for Sprint 7). Until then, editing a
-   movie's duration does not move existing showtimes. Sprint 4 introduces showtimes, so
-   between Sprint 4 and Sprint 7 this is a real gap — do not forget it.
-2. **U5 (block movie/showtime edits when active bookings exist)** is not implemented;
-   planned with Sprint 7 cancellation work.
-3. Deferred by decision: U4 money rounding (design), U8 refund/dispute edge cases and
-   U10 payment gateway (implementation).
-4. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–6 were verified by the
+1. Deferred by decision: U4 money rounding (design), U8 reversal/dispute edge cases and
+   U10 phase-2 payment gateway (implementation). Phase-1 refunds are recorded as status
+   only; no external money movement.
+2. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–7 were verified by the
    smoke tests above, not by a written scenario list.
-5. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City` (and `Maadi Mall`),
-   halls `Hall 1` (5×4) and `Hall 2` (8,10,8), movies `Fight Club` (+ soft-deleted
-   `Fight Club (Director Cut)`), genre `IMAX Only`, showtimes for Fight Club on 2026-11-30,
-   Pending/Confirmed/Expired/Cancelled test reservations, payment receipts, and
-   `BookingAttempts` rows, plus throwaway `user#####` accounts. Delete or reuse as you like.
-6. The TMDB key was pasted in chat once — rotate it at themoviedb.org if that transcript is shared.
+3. EF Core emits a runtime `MultipleCollectionIncludeWarning` when projecting movies with
+   genres, availabilities and showtimes; it is a performance hint, not a build warning.
+4. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City` (and `Maadi Mall`),
+   halls `Hall 1` (5×4), `Hall 2` (8,10,8) and `S7 Hall #####`, movies `Fight Club`
+   (+ soft-deleted `Fight Club (Director Cut)`) and `S7 ...` test movies, genre `IMAX Only`,
+   showtimes on 2026-11-30 and in 2027, Confirmed/Cancelled/Expired/`ShowtimeCancelled`
+   reservations, payment receipts (some refunded), `BookingAttempts` and `NotificationOutboxes`
+   rows, plus throwaway `s7u#####` accounts. Delete or reuse as you like.
+5. The TMDB key was pasted in chat once — rotate it at themoviedb.org if that transcript is shared.
 
 ## Next
 
-**Sprint 7 — cancellations, admin cancel, auto-reschedule, notifications (C30–C33, C36)**
-- Extend `ReservationController` with admin actions; user cancellation already exists
-  (C31/D7) and now needs refund status for confirmed tickets (U8 offline receipts).
-- `AdminCancelShowtime` → affected reservations `ShowtimeCancelled` + outbox messages (C32).
-- `AdminChangeDuration` → auto-shift conflicting showtimes (C21), reservations follow,
-  admins + users notified (C36); U5 blocks edits with active bookings.
-- Notification outbox + SMTP worker (delivery mechanism per plan).
-- Out of scope: dispute/refund edge cases (U8), phase-2 gateway (U10), reports (Sprint 8).
+**Sprint 8 — admin reports & reservations view (C11, C35, D11, U13)** — requires explicit
+human approval before work starts.
+- `GET /reports/capacity` → seats reserved/available per showtime (C35, D2).
+- `GET /reports/revenue` → sum of locked ticket prices of Confirmed reservations (D11).
+- `GET /reports/failed-booking-attempts` → include `already_taken` (U13) and
+  `PaymentFailed` / `PendingExpired` (D14).
+- Admin reservations management view (C11).
+- Out of scope: CSV export, ad-hoc querying, phase-2 gateway (U10), refund disputes (U8).

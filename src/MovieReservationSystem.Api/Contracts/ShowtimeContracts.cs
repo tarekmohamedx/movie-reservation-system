@@ -18,4 +18,13 @@ public record ShowtimeResponse(
     DateTime StartTime,
     decimal Price,
     string Currency,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    bool IsCancelled,
+    DateTime? CancelledAt);
+
+/// <summary>C32: result of an admin cancelling a showtime.</summary>
+public record ShowtimeCancelResponse(
+    Guid ShowtimeId,
+    int CancelledReservations,
+    int RefundedPayments,
+    int NotificationsQueued);

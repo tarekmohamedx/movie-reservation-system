@@ -1,7 +1,9 @@
 # Decision Log — Movie Reservation System
 
-**Status: Planning (open).** Version 4 — records human answers for point 4 (U1–U13),
-the D3 model shape, and remaining small open details.
+**Status: Implementation (Sprints 1–7 complete).** Version 5 — records human answers for
+point 4 (U1–U14), the D3 model shape, derived implementation decisions (D1–D19), and
+remaining small open details. Human-approved decisions (A1–A4) and confirmed rules
+(C1–C37) are unchanged.
 
 ## Approved decisions (human-approved — do NOT change without new approval)
 
@@ -72,6 +74,11 @@ the D3 model shape, and remaining small open details.
 | D12 | While Pending, the seats are active holds — A2/A3 no-double-booking invariants treat Pending and Confirmed as active states. | Confirmed | A2 says "active reservations"; C25 defines pending holds. | Seat reservation |
 | D13 | DB-level no-double-booking (Sprint 5 implementation shape): `ReservationSeat` carries a denormalised `ShowtimeId` and nullable `ReleasedAt`; unique filtered index `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL`. Cancel/Expire sets `ReleasedAt`, freeing the seat for that showtime (D6, C24). `already_taken` attempts are persisted in `BookingAttempts` (U13). | Derived (implementation, 2026-11-28) | A SQL Server filtered index cannot join to `Reservation.Status`; a nullable release mark on the indexed row encodes the active states of D12 without changing A2/A3. | Seat reservation, Reporting |
 | D14 | Phase-1 offline receipts (U10) are recorded by an Admin: `POST /payments/{reservationId}/receive` → `Confirmed`, `POST .../fail` → `Expired`. Both use conditional status updates so the expiry worker cannot overwrite a confirmation. `PaymentFailed`/`PendingExpired` are added as `BookingAttempt` reasons for C35/U13. | Derived (implementation, 2026-11-28) | Letting a user self-confirm would bypass the payment gate (U3); U12 gives admins manage/override rights. U10 Phase-2 gateway remains open. | Payment, Reporting |
+| D15 | Admin showtime cancellation (C32) is a soft cancel (`Showtime.IsCancelled` / `CancelledAt`), not a delete: affected Pending/Confirmed reservations become `ShowtimeCancelled` (C30), seats are released (D6), confirmed payments are refunded (D16), and one user notification is queued per affected user. Re-booking a cancelled showtime is rejected; a second cancel → 409. | Derived (implementation, 2026-11-28) | C22 keeps deleted movies as historical records; the same principle applies to cancelled showtimes so reservation/payment history survives. No new status beyond C30 is introduced. | Admin cancellation, Reservation status |
+| D16 | U8 full refunds are recorded on the original `Payment` (`IsRefunded`, `RefundedAmount`, `RefundedAt`, reason) for user cancellation of a Confirmed ticket and for admin showtime cancellation. Reversals/disputes remain open; no external money movement in phase 1. | Derived (implementation, 2026-11-28) | U8 selects a full refund to the original payment; U10 phase 1 is offline receipts, so the refund is a recorded status change. Reversals/disputes are explicitly deferred (open detail #2). | Refunds, Payment |
+| D17 | C21 duration-change auto-shift is the forward-only reschedule path: for each hall used by the movie, later showtimes shift just enough to respect D10 (previous start + own duration + 25 min); reservations follow the showtime by Id (C33); admin + affected users are queued for notification (C36). A shift that moves a showtime outside its C17 availability window rejects the whole update (400). | Derived (implementation, 2026-11-28) | C21 requires auto-shifting affected later showtimes; D10 gives the gap formula; C17 still constrains starts. A rejected plan avoids a partial/inconsistent reschedule. | Auto-reschedule, Notifications |
+| D18 | U5 blocks movie edits/deletes when active bookings exist (400), but a duration change is the approved C21/C33 reschedule path and remains allowed — with the D17 availability guard and notifications. Showtime delete already refuses showtimes with reservations. | Derived (implementation, 2026-11-28) | Reconciles U5 ("block changes/deletes with active bookings") with C21/C33 (duration change must shift showtimes and keep reservations valid). Duration change is the one sanctioned exception. | Movie management, Rescheduling |
+| D19 | C36 notifications use an outbox + SMTP: `NotificationOutboxService` enqueues recipient/subject/body + JSON context in the causing transaction; `NotificationDeliveryWorker` drains via `EmailSender`, marking rows Sent/Failed with attempt counts. No SMTP host is configured in dev, so rows stay `Pending` for inspection. | Derived (implementation, 2026-11-28) | Outbox pattern keeps notification writes atomic with the business change while delivery happens asynchronously. An unconfigured SMTP host distinguishes "not attempted" from a delivery failure. | Notifications |
 
 ## Resolved decisions — human answers recorded
 
@@ -107,4 +114,14 @@ Non-essential unresolved details are deferred to design or implementation stages
   Reservation ID of the purchased set (human answer, point 4, Q14).
 - C26/C30 aligned: `Expired` only; `Released` status removed per user decision.
 - PDF §24 vs U13 (recorded override, noted earlier): U13 recorded decision stands — already_taken metric included.
-- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D12 after applying approved decisions.
+- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D19 after applying approved decisions.
+- Sprint 7 reconciliation (D17/D18): U5 blocks edits/deletes with active bookings, while
+  C21/C33 require duration changes to auto-shift showtimes and keep reservations valid;
+  the duration change is the one sanctioned exception, guarded by C17 availability (D17).
+
+## Implementation status
+
+- Sprints 1–7 complete and verified by LocalDB smoke tests; `dotnet build` → 0 warnings,
+  0 errors. Latest migration: `Sprint7_Cancellations_Notifications`.
+- D13–D19 are derived implementation mechanisms, not new human-approved business rules;
+  status changes to A1–A4, C1–C37 or human answers U1–U14 require explicit human approval.

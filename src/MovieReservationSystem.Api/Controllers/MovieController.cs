@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MovieReservationSystem.Api.Contracts;
 using MovieReservationSystem.Core.Entities;
+using MovieReservationSystem.Core.Services;
 using MovieReservationSystem.Infrastructure.External;
+using MovieReservationSystem.Infrastructure.Notifications;
 using MovieReservationSystem.Infrastructure.Persistence;
 
 namespace MovieReservationSystem.Api.Controllers;
@@ -14,11 +16,13 @@ public class MovieController : ControllerBase
 {
     private readonly MovieReservationDbContext _db;
     private readonly TmdbClient _tmdb;
+    private readonly NotificationOutboxService _notifications;
 
-    public MovieController(MovieReservationDbContext db, TmdbClient tmdb)
+    public MovieController(MovieReservationDbContext db, TmdbClient tmdb, NotificationOutboxService notifications)
     {
         _db = db;
         _tmdb = tmdb;
+        _notifications = notifications;
     }
 
     /// <summary>
@@ -56,7 +60,7 @@ public class MovieController : ControllerBase
                 g => g.Key,
                 g => g.Select(s => new ShowtimeSummaryResponse(
                     s.Id, s.StartTime, s.Price, s.Currency,
-                    s.HallId, s.Hall.Name, s.Hall.CinemaId, s.Hall.Cinema.Name)).ToList());
+                    s.HallId, s.Hall.Name, s.Hall.CinemaId, s.Hall.Cinema.Name, s.IsCancelled)).ToList());
 
             movies = movies
                 .Select(m => m with { Showtimes = byMovie.GetValueOrDefault(m.Id, new List<ShowtimeSummaryResponse>()) })
@@ -187,6 +191,30 @@ public class MovieController : ControllerBase
             .FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted, ct);
         if (movie is null) return NotFound(new { error = "Movie not found." });
 
+        var now = DateTime.UtcNow;
+        var hasOtherChanges = request.Title is not null || request.Description is not null
+            || request.PosterUrl is not null || request.ReleaseDate is not null
+            || request.Genres is not null || request.Availability is not null;
+        var durationChanged = request.DurationMinutes is not null
+                              && request.DurationMinutes.Value != movie.DurationMinutes;
+
+        // U5: direct edits with active bookings are blocked. The duration change is the
+        // approved C21 reschedule path and is deliberately allowed (D18).
+        var hasActiveBookings = await _db.Reservations.AnyAsync(
+            r => (r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed)
+                 && r.Showtime.MovieId == id, ct);
+        if (hasOtherChanges && hasActiveBookings)
+            return BadRequest(new
+            {
+                error = "Cannot edit a movie with active bookings. Cancel those reservations first; " +
+                        "duration changes use the auto-reschedule flow."
+            });
+        if (!hasOtherChanges && !durationChanged)
+            return Ok(await Project(_db.Movies.Where(m => m.Id == id)).FirstAsync(ct));
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var oldDuration = movie.DurationMinutes;
+
         if (request.Title is not null)
         {
             var title = Clean(request.Title);
@@ -213,7 +241,6 @@ public class MovieController : ControllerBase
         {
             if (request.DurationMinutes is <= 0 or > 600)
                 return BadRequest(new { error = "DurationMinutes must be between 1 and 600." });
-            // C21 (auto-shift of affected showtimes) lands in Sprint 7; see docs/Handoff.md.
             movie.DurationMinutes = request.DurationMinutes.Value;
         }
 
@@ -258,11 +285,20 @@ public class MovieController : ControllerBase
                 movie.Availabilities.Add(added);
         }
 
-        movie.UpdatedAt = DateTime.UtcNow;
+        var shifted = new List<ShowtimeShiftResponse>();
+        if (durationChanged)
+        {
+            var (ok, error, shifts) = await ApplyDurationChangeAsync(movie, oldDuration, now, ct);
+            if (!ok) return BadRequest(new { error }); // nothing saved; the scope's transaction rolls back
+            shifted = shifts;
+        }
+
+        movie.UpdatedAt = now;
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         var updated = await Project(_db.Movies.Where(m => m.Id == id)).FirstAsync(ct);
-        return Ok(updated);
+        return Ok(updated with { ShiftedShowtimes = shifted });
     }
 
     /// <summary>
@@ -275,10 +311,80 @@ public class MovieController : ControllerBase
         var movie = await _db.Movies.FirstOrDefaultAsync(m => m.Id == id && !m.IsDeleted, ct);
         if (movie is null) return NotFound(new { error = "Movie not found." });
 
+        // U5: a movie with active bookings is not deleted; cancel/reschedule first (C22).
+        if (await _db.Reservations.AnyAsync(
+                r => (r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed)
+                     && r.Showtime.MovieId == id, ct))
+            return BadRequest(new { error = "Cannot delete a movie with active bookings." });
+
         movie.IsDeleted = true;
         movie.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>
+    /// C21/C36: recalculate showtimes in every hall used by this movie, queue user and
+    /// admin notifications, and return the moves. Tracked showtimes are updated here;
+    /// the caller persists everything in the same transaction.
+    /// </summary>
+    private async Task<(bool Ok, string? Error, List<ShowtimeShiftResponse> Shifts)> ApplyDurationChangeAsync(
+        Movie movie, int oldDuration, DateTime now, CancellationToken ct)
+    {
+        var hallIds = await _db.Showtimes
+            .Where(s => s.MovieId == movie.Id)
+            .Select(s => s.HallId).Distinct().ToListAsync(ct);
+
+        var hallShowtimes = hallIds.Count == 0
+            ? new List<Showtime>()
+            : await _db.Showtimes
+                .Where(s => hallIds.Contains(s.HallId) && !s.IsCancelled)
+                .Include(s => s.Movie)
+                .Include(s => s.Hall).ThenInclude(h => h.Cinema)
+                .ToListAsync(ct);
+
+        var movieIds = hallShowtimes.Select(s => s.MovieId).Distinct().ToList();
+        var availabilities = movieIds.Count == 0
+            ? new List<MovieAvailability>()
+            : await _db.MovieAvailabilities.Where(a => movieIds.Contains(a.MovieId)).ToListAsync(ct);
+
+        var (ok, error, shifts) = ShowtimeShiftService.Plan(
+            hallShowtimes, now,
+            (movieId, cinemaId) =>
+                availabilities.FirstOrDefault(a => a.MovieId == movieId && a.CinemaId == cinemaId));
+        if (!ok) return (false, error, new List<ShowtimeShiftResponse>());
+
+        var response = new List<ShowtimeShiftResponse>();
+        foreach (var shift in shifts)
+        {
+            response.Add(new ShowtimeShiftResponse(shift.Showtime.Id, shift.OldStartTime, shift.NewStartTime));
+
+            var userIds = await _db.Reservations
+                .Where(r => r.ShowtimeId == shift.Showtime.Id
+                            && (r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed))
+                .Select(r => r.UserId).Distinct().ToListAsync(ct);
+            if (userIds.Count == 0) continue;
+
+            var emails = await _db.Users.Where(u => userIds.Contains(u.Id)).Select(u => u.Email).ToListAsync(ct);
+            foreach (var email in emails)
+                _notifications.EnqueueUserShowtimeRescheduled(
+                    email, shift.Showtime.Id, shift.Showtime.Movie.Title,
+                    shift.Showtime.Hall.Cinema.Name, shift.Showtime.Hall.Name,
+                    shift.OldStartTime, shift.NewStartTime);
+        }
+
+        if (shifts.Count > 0)
+        {
+            var adminEmails = await _db.Users.Where(u => u.Role == Role.Admin).Select(u => u.Email).ToListAsync(ct);
+            var lines = shifts.Select(s =>
+                $"{s.Showtime.Movie.Title} at {s.Showtime.Hall.Cinema.Name}/{s.Showtime.Hall.Name}: " +
+                $"{s.OldStartTime:u} -> {s.NewStartTime:u}").ToList();
+            foreach (var email in adminEmails)
+                _notifications.EnqueueAdminShowtimeRescheduled(
+                    email, movie.Title, oldDuration, movie.DurationMinutes, lines);
+        }
+
+        return (true, null, response);
     }
 
     private static IQueryable<MovieResponse> Project(IQueryable<Movie> movies) =>

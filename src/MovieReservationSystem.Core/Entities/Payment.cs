@@ -2,7 +2,8 @@ namespace MovieReservationSystem.Core.Entities;
 
 /// <summary>
 /// Phase-1 offline payment record (U10): a receipt is recorded as received by an admin,
-/// or a failed attempt is recorded with its reason (C26).
+/// or a failed attempt is recorded with its reason (C26). U8 full refunds are recorded
+/// on the original payment (offline phase 1; reversal/dispute handling remains open).
 /// </summary>
 public class Payment
 {
@@ -19,4 +20,10 @@ public class Payment
     public User? RecordedByUser { get; set; }
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    // U8: full refund to the original payment (offline receipts, phase 1).
+    public bool IsRefunded { get; set; }
+    public decimal? RefundedAmount { get; set; }
+    public DateTime? RefundedAt { get; set; }
+    public string? RefundReason { get; set; }
 }

@@ -97,12 +97,24 @@ public class MovieReservationDbContext : DbContext
         modelBuilder.Entity<Payment>(e =>
         {
             e.Property(p => p.Amount).HasPrecision(18, 2);
+            e.Property(p => p.RefundedAmount).HasPrecision(18, 2);
             e.Property(p => p.ReceiptNumber).HasMaxLength(100);
             e.Property(p => p.Note).HasMaxLength(500);
             e.Property(p => p.FailureReason).HasMaxLength(500);
+            e.Property(p => p.RefundReason).HasMaxLength(500);
             e.HasOne(p => p.Reservation).WithMany().HasForeignKey(p => p.ReservationId);
             e.HasOne(p => p.RecordedByUser).WithMany().HasForeignKey(p => p.RecordedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<NotificationOutbox>(e =>
+        {
+            e.Property(n => n.Type).HasMaxLength(100);
+            e.Property(n => n.Recipient).HasMaxLength(256);
+            e.Property(n => n.Subject).HasMaxLength(300);
+            e.Property(n => n.Body).HasMaxLength(4000);
+            e.Property(n => n.LastError).HasMaxLength(500);
+            e.HasIndex(n => new { n.Status, n.CreatedAt });
         });
     }
 }

@@ -69,6 +69,8 @@ public class ReservationController : ControllerBase
         if (showtime is null) return NotFound(new { error = "Showtime not found." });
 
         var now = DateTime.UtcNow;
+        if (showtime.IsCancelled)
+            return BadRequest(new { error = "Showtime is cancelled." });
         if (!ReservationService.IsBookable(showtime.StartTime, now))
             return BadRequest(new { error = "Showtime is no longer bookable." });
 
@@ -145,9 +147,26 @@ public class ReservationController : ControllerBase
         if (!ReservationService.CanCancel(reservation.Showtime.StartTime, now))
             return BadRequest(new { error = "Cancellation is only allowed until 30 minutes before showtime." });
 
+        var wasConfirmed = reservation.Status == ReservationStatus.Confirmed;
         reservation.Status = ReservationStatus.Cancelled;
         foreach (var seat in reservation.Seats.Where(s => s.ReleasedAt is null))
             seat.ReleasedAt = now;
+
+        // U8 phase 1: a confirmed ticket's full price is refunded on the original
+        // offline receipt. A Pending hold has no payment, so nothing to refund.
+        if (wasConfirmed)
+        {
+            var payments = await _db.Payments
+                .Where(p => p.ReservationId == id && p.Status == PaymentService.Received && !p.IsRefunded)
+                .ToListAsync(ct);
+            foreach (var payment in payments)
+            {
+                payment.IsRefunded = true;
+                payment.RefundedAmount = payment.Amount;
+                payment.RefundedAt = now;
+                payment.RefundReason = "User cancelled the reservation.";
+            }
+        }
 
         await _db.SaveChangesAsync(ct);
         return NoContent();
