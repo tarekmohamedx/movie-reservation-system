@@ -34,6 +34,9 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                     b.Property<int>("Reason")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("SeatLabels")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -46,6 +49,8 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReservationId");
 
                     b.HasIndex("ShowtimeId");
 
@@ -235,8 +240,24 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReceiptNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime>("ReceivedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("ReservationId")
                         .HasColumnType("uniqueidentifier");
@@ -246,6 +267,8 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RecordedByUserId");
 
                     b.HasIndex("ReservationId");
 
@@ -485,11 +508,18 @@ namespace MovieReservationSystem.Infrastructure.Migrations
 
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Payment", b =>
                 {
+                    b.HasOne("MovieReservationSystem.Core.Entities.User", "RecordedByUser")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MovieReservationSystem.Core.Entities.Reservation", "Reservation")
                         .WithMany()
                         .HasForeignKey("ReservationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("RecordedByUser");
 
                     b.Navigation("Reservation");
                 });

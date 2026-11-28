@@ -1,5 +1,9 @@
 namespace MovieReservationSystem.Core.Entities;
 
+/// <summary>
+/// Phase-1 offline payment record (U10): a receipt is recorded as received by an admin,
+/// or a failed attempt is recorded with its reason (C26).
+/// </summary>
 public class Payment
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -7,7 +11,12 @@ public class Payment
     public Reservation Reservation { get; set; } = null!;
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "EGP";
-    public string Status { get; set; } = "Received";
+    public string Status { get; set; } = "Received"; // Received | Failed
+    public string ReceiptNumber { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    public string? FailureReason { get; set; }
+    public Guid? RecordedByUserId { get; set; }
+    public User? RecordedByUser { get; set; }
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

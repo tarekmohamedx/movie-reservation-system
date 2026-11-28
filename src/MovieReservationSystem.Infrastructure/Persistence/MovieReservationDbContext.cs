@@ -91,12 +91,18 @@ public class MovieReservationDbContext : DbContext
             e.Property(ba => ba.SeatLabels).HasMaxLength(500);
             e.HasOne(ba => ba.User).WithMany().HasForeignKey(ba => ba.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(ba => ba.Showtime).WithMany().HasForeignKey(ba => ba.ShowtimeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(ba => ba.ReservationId);
         });
 
         modelBuilder.Entity<Payment>(e =>
         {
             e.Property(p => p.Amount).HasPrecision(18, 2);
+            e.Property(p => p.ReceiptNumber).HasMaxLength(100);
+            e.Property(p => p.Note).HasMaxLength(500);
+            e.Property(p => p.FailureReason).HasMaxLength(500);
             e.HasOne(p => p.Reservation).WithMany().HasForeignKey(p => p.ReservationId);
+            e.HasOne(p => p.RecordedByUser).WithMany().HasForeignKey(p => p.RecordedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

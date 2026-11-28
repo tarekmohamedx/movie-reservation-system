@@ -130,16 +130,29 @@ and user cancellation verified by smoke test + concurrent-race check.
 
 ## Sprint 6 — Payment + status transitions (C25, C26, U3, U10) — 4h
 
+**Status: done (2026-11-28).** `Sprint6_Payments` migration; admin-only offline receipts
+(D14) confirm Pending → Confirmed, payment failure/timeout → Expired with seats released,
+verified by smoke test.
+
 - **Goal:** Payment receipt recorded (U10 phase 1 — offline receipts); payment →
   Confirmed (U3); timeout → Expired (C26); Expired releases seats (D6).
 - **Files/modules:**
   - `src/MovieReservationSystem.Api/Controllers/PaymentController.cs`
   - `src/MovieReservationSystem.Core/Entities/Payment.cs` (receipt fields, D11)
   - `src/MovieReservationSystem.Core/Services/PaymentService.cs`
-  - Migrations: `Payments` table
+  - `src/MovieReservationSystem.Api/Jobs/PendingExpiryWorker.cs` (updated:
+     conditional expiry + `PendingExpired` attempt)
+   - `BookingAttempt.Reason` extended with `PaymentFailed` / `PendingExpired`
+   - Migration `Sprint6_Payments`: receipt/audit fields on `Payments`,
+     `BookingAttempts.ReservationId`
 - **Definition of Done:** mark-payment-received → reservation `Confirmed`;
   auto-expire → `Expired` + seats released; receipt created for every payment;
   revenue derivable from confirmed tickets (D11).
+- **Verified:** user receive → 403, invalid receipt → 400, admin receive → 201 +
+  `Confirmed`, second receive → 409, payment GET owner/admin → 200, payment fail →
+  `Failed` + reservation `Expired` + seats released + `PaymentFailed` attempt,
+  worker timeout → `Expired` + `PendingExpired` attempt, late receive → 409 with no
+  payment row, revenue = sum of locked prices of confirmed seats.
 - **Out of scope:** Admin showtime cancellation/refunds (Sprint 7); phase-2
   payment gateway (U10), dispute handling (U8).
 

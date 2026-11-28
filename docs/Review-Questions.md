@@ -69,6 +69,22 @@ What status code, and why? What if it starts in 45 minutes?
 
 ---
 
+## Sprint 6 — extra questions
+
+**Q14. Payment gate (U3, U10, D14)**
+A regular user calls `POST /payments/{reservationId}/receive` with a receipt number.
+What status code, and why?
+
+**Q15. Just-missed hold (C25, C26)**
+A pending hold expires at 10:00. At 10:01 an admin records a receipt.
+What happens to the reservation, and is a payment row created?
+
+**Q16. Failed payment (C26, D6, U13)**
+Payment fails. Name the reservation status, what happens to the seats, and what
+gets written for the report.
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -112,3 +128,14 @@ unique index also stops a simultaneous race from double-booking (A3).
 **Q13.** **25 min → 400.** D7: cancellation is allowed only while the start is more than
 30 minutes away. **45 min → 204**, status becomes `Cancelled` and the seats are released
 (D6). (Booking itself is allowed while strictly future, U1.)
+
+**Q14.** **403 Forbidden.** In phase 1 an Admin records offline receipts (D14, U10);
+a user self-confirming would bypass the payment gate (U3). U12 gives admins manage rights.
+
+**Q15.** **409 Conflict**, no payment row. The hold is gone: reservation → `Expired` and
+the seats are released (C26/D6). The conditional update means the worker and the receive
+endpoint cannot both win.
+
+**Q16.** Reservation → **`Expired`** (never `Released`); seats are freed via `ReleasedAt`
+(D6). A `Payment` row with `Status = Failed` plus a `BookingAttempt` with reason
+`PaymentFailed` are stored for the C35/U13 report.

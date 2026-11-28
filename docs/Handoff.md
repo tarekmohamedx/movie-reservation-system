@@ -2,13 +2,14 @@
 
 ## State
 
-Backend Phase 1. **Sprints 1–5 complete.** Sprint 6 (payment + status transitions) is next.
+Backend Phase 1. **Sprints 1–6 complete.** Sprint 7 (cancellations, admin cancel,
+auto-reschedule, notifications) is next.
 Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of truth for rules.
 
 ## Done
 
 **Planning**
-- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D12 derived,
+- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D14 derived,
   U1–U14 resolved, remaining details deferred to design/implementation stages.
 - Planning audit applied: `Expired` is the only failure status (`Released` removed);
   cancellation grace period = 30 minutes; price + currency stored on **Showtime** (U14,
@@ -23,6 +24,16 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 **Sprint 2 — auth & authorization**
 - `POST /account/signup`, `POST /account/login` (JWT with role claims), password hashing.
 - `POST /users/{id}/promote` — Admin only (C3).
+
+**Sprint 6 — payment + status transitions**
+- `POST /payments/{reservationId}/receive` (Admin, D14): records an offline receipt
+  (U10 phase 1) and promotes Pending → Confirmed (U3); `GET /payments/{reservationId}`
+  for owner/admin. Conditional status update cannot be overwritten by the expiry worker.
+- `POST /payments/{reservationId}/fail` (Admin, C26): records failure, sets `Expired`,
+  releases seats (D6) and logs a `PaymentFailed` attempt (U13).
+- `PendingExpiryWorker` now uses a conditional `ExecuteUpdate` and logs `PendingExpired`.
+- `Payment` extended with receipt/audit fields; `BookingAttempt.ReservationId` added.
+- Migration `Sprint6_Payments`. Revenue = locked seat prices of confirmed reservations (D11).
 
 **Sprint 5 — reservation flow**
 - `GET /movies?date=YYYY-MM-DD` (C8) returns movies with their showtimes for that UTC date.
@@ -75,12 +86,14 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 | GET | `/movies?date=YYYY-MM-DD` | anonymous |
 | GET/POST | `/reservations` | authenticated user (admin: view only) |
 | GET/DELETE | `/reservations/{id}` | owner or Admin |
+| GET | `/payments/{reservationId}` | owner or Admin |
+| POST | `/payments/{reservationId}/receive`, `/payments/{reservationId}/fail` | Admin |
 | GET | `/health` | anonymous |
 | GET | `/tmdb/movies/{id}` | anonymous (dev/debug only) |
 
 ### Verified (2026-11-28, local run against LocalDB)
 
-`dotnet build` → 0 warnings, 0 errors. Smoke test results (Sprints 3 + 4):
+`dotnet build` → 0 warnings, 0 errors. Smoke test results (Sprints 3–6):
 
 **Sprint 3**
 - cinema create → 201; hall `rows=5, seatsPerRow=4` → 20 seats `A1..E4`;
@@ -112,6 +125,16 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
   `ReleasedAt` set, seat re-bookable → 201.
 - `dotnet build` → 0 warnings, 0 errors.
 
+**Sprint 6**
+- user `receive` → 403; invalid receipt → 400; admin `receive` → 201 `Received` and
+  reservation → `Confirmed` (1); second receive → 409.
+- `GET /payments/{reservationId}` → 200 for owner and admin.
+- payment `fail` → 200 `Failed`, reservation → `Expired` (3), seats released,
+  `BookingAttempts(Reason=3)` logged.
+- forced timeout → `Expired`, `BookingAttempts(Reason=4)` logged, seats released;
+  late `receive` → 409 with no payment row created.
+- revenue SQL over confirmed locked prices works (D11).
+
 ## Decisions captured during implementation
 
 - Stack: .NET 10 + SQL Server (EF Core, LocalDB for dev).
@@ -123,6 +146,9 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
   `ReservationSeat`, filtered index `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL`.
   SQL Server filtered indexes cannot join to `Reservation.Status`; the release mark
   encodes the active states of D12 without changing A2/A3.
+- D14: phase-1 offline receipts are admin-recorded (`receive` / `fail`); conditional
+  status updates stop the expiry worker overwriting a confirmation. Self-confirmation
+  by a user would bypass the payment gate (U3); U10 phase 2 remains open.
 
 ## Known issues / open items
 
@@ -133,21 +159,22 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
    planned with Sprint 7 cancellation work.
 3. Deferred by decision: U4 money rounding (design), U8 refund/dispute edge cases and
    U10 payment gateway (implementation).
-4. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–5 were verified by the
+4. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–6 were verified by the
    smoke tests above, not by a written scenario list.
 5. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City` (and `Maadi Mall`),
    halls `Hall 1` (5×4) and `Hall 2` (8,10,8), movies `Fight Club` (+ soft-deleted
    `Fight Club (Director Cut)`), genre `IMAX Only`, showtimes for Fight Club on 2026-11-30,
-   Pending/Expired/Cancelled test reservations and `BookingAttempts` rows, plus throwaway
-   `user#####` accounts. Delete or reuse as you like.
+   Pending/Confirmed/Expired/Cancelled test reservations, payment receipts, and
+   `BookingAttempts` rows, plus throwaway `user#####` accounts. Delete or reuse as you like.
 6. The TMDB key was pasted in chat once — rotate it at themoviedb.org if that transcript is shared.
 
 ## Next
 
-**Sprint 6 — payment + status transitions (C25, C26, U3, U10)**
-- Offline payment receipt (phase 1) recorded; mark-received → `Confirmed` (U3);
-  timeout stays handled by `PendingExpiryWorker` → `Expired` (C26).
-- `PaymentController`, `PaymentService`, `Payment` entity fields + migration.
-- Revenue derivable from locked ticket prices of confirmed reservations (D11).
-- Out of scope: admin cancellation/refunds (Sprint 7), phase-2 gateway (U10),
-  dispute handling (U8), reports (Sprint 8).
+**Sprint 7 — cancellations, admin cancel, auto-reschedule, notifications (C30–C33, C36)**
+- Extend `ReservationController` with admin actions; user cancellation already exists
+  (C31/D7) and now needs refund status for confirmed tickets (U8 offline receipts).
+- `AdminCancelShowtime` → affected reservations `ShowtimeCancelled` + outbox messages (C32).
+- `AdminChangeDuration` → auto-shift conflicting showtimes (C21), reservations follow,
+  admins + users notified (C36); U5 blocks edits with active bookings.
+- Notification outbox + SMTP worker (delivery mechanism per plan).
+- Out of scope: dispute/refund edge cases (U8), phase-2 gateway (U10), reports (Sprint 8).

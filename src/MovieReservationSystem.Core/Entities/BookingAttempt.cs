@@ -11,6 +11,7 @@ public class BookingAttempt
     public User User { get; set; } = null!;
     public Guid ShowtimeId { get; set; }
     public Showtime Showtime { get; set; } = null!;
+    public Guid? ReservationId { get; set; }
     public BookingFailureReason Reason { get; set; }
     public string SeatLabels { get; set; } = string.Empty;
     public DateTime AttemptedAt { get; set; } = DateTime.UtcNow;
@@ -20,5 +21,7 @@ public enum BookingFailureReason
 {
     AlreadyTaken = 0,
     Unavailable = 1,
-    ShowtimeClosed = 2
+    ShowtimeClosed = 2,
+    PaymentFailed = 3,
+    PendingExpired = 4
 }
