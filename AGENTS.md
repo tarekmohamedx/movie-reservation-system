@@ -9,8 +9,10 @@ Roadmap source: https://roadmap.sh/projects/movie-reservation-system
 
 ## Current phase
 
-**Planning** — discovery, requirements, and decision capture are complete;
-implementation has NOT started.
+**Phase 1 complete (Sprints 1–8 committed and verified).** Phase 2 is in **planning**
+only — a Phase 2 plan has been proposed in `docs/Implementation.md` and is awaiting
+human approval. No Phase 2 implementation, package installs, or application
+initialization has started.
 
 ## Rules for AI agents working on this project
 

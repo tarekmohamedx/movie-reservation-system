@@ -234,10 +234,89 @@ non-admins); verified by smoke test.
   feasible), migration applies cleanly, seed admin works, smoke test of the
   full booking flow (Sprints 5–8: holds, payments, cancellation/reschedule, reporting) passes.
 
-## Phase 2 (deferred) — React frontend
+## Phase 2 (planned) — Frontend + deferred backend work
 
-Frontend UI is out of scope for Phase 1 (Requirements.md "Outside the initial
-scope"). Deferred to later sprints after Sprint 8, using React (Vite + React)
-consuming the .NET API: auth (signup/login), movie/showtime browsing, seat
-selection, reservations, admin flows. Sprints 9–11 to be planned once backend
-is stable.
+Phase 1 backend is complete (Sprints 1–8). Phase 2 is not yet approved for
+implementation; the sprints below are a PROPOSAL for human review. Nothing here
+has been implemented. Phase 2 splits into two tracks: a React frontend (Sprints 9–11)
+and finishing the deferred backend decisions (Sprints 12–13). Track A can run
+independently of Track B.
+
+### Track A — React frontend (Vite + React), consuming the .NET API
+
+#### Sprint 9 — Frontend foundation (auth + shell) — 3–4h
+
+- **Goal:** Bootstrappable React app with routing, API client, and authentication.
+- **Files/modules:**
+  - `frontend/` Vite + React + TypeScript project (new)
+  - `frontend/src/api/client.ts` (axios/fetch wrapper, base URL from env, JWT attach)
+  - `frontend/src/auth/` (signup, login, token storage, logout)
+  - `frontend/src/routes/` (public + protected route guards)
+  - `frontend/src/layout/` (header, nav, footer)
+- **Definition of Done:** `npm run dev` serves the app; signup + login work end-to-end
+  against the API; protected routes redirect to login when unauthenticated; token
+  persists across reload.
+- **Out of scope:** movie browsing, booking, admin flows (Sprints 10–11).
+
+#### Sprint 10 — User booking flow (browsing + reservations) — 4h
+
+- **Goal:** End-to-end user journey: browse → select showtime → pick seats → book → manage reservations.
+- **Files/modules:**
+  - `frontend/src/pages/movies/` (list, detail, showtimes by date)
+  - `frontend/src/pages/showtimes/` (seat map, availability)
+  - `frontend/src/pages/reservations/` (create, my reservations, cancel with D7 guard)
+  - `frontend/src/components/SeatGrid.tsx`
+- **Definition of Done:** a user can sign up, browse movies for a date, view seats,
+  book 1+ seats (all-or-nothing), see the booking in "My reservations", and cancel
+  within the 30-min window; 409 on taken seats surfaces the taken seat labels.
+- **Out of scope:** admin flows (Sprint 11); payment gateway UI (U10).
+
+#### Sprint 11 — Admin flows + reports UI — 4h
+
+- **Goal:** Admin dashboard covering management and reporting.
+- **Files/modules:**
+  - `frontend/src/pages/admin/` (movies, genres, cinemas, halls, showtimes, reservations, reports)
+  - capacity/revenue/failed-attempts report views
+- **Definition of Done:** an admin can CRUD movies/genres/cinemas/halls/showtimes,
+  cancel a showtime, view all reservations, and view all three reports; non-admin
+  users cannot reach admin routes.
+- **Out of scope:** CSV export (deferred), ad-hoc querying.
+
+### Track B — Deferred backend work
+
+#### Sprint 12 — Money + reports finishing (U4, CSV, ad-hoc) — 3–4h
+
+- **Goal:** Resolve U4 and add report export/query conveniences.
+- **Files/modules:**
+  - `Requirements.md` / `Decision-Log.md` (U4 rounding decision recorded)
+  - `src/MovieReservationSystem.Api/Controllers/ReportController.cs` (CSV export, date-range/ad-hoc filters)
+  - `src/MovieReservationSystem.Core/Services/` (rounding helper if U4 lands as a rule)
+- **Definition of Done:** U4 rounding policy documented and applied consistently;
+  `GET /reports/*?format=csv` (or dedicated endpoints) returns CSV; ad-hoc date-range
+  filters work on all three reports.
+- **Out of scope:** payment gateway (Sprint 13); admin seat-map (U6).
+
+#### Sprint 13 — Payment gateway + refund disputes + admin seat-map (U8, U10, U6) — 4h
+
+- **Goal:** Phase-2 payment integration and the remaining open decisions.
+- **Files/modules:**
+  - Payment gateway adapter (provider TBD — U10) + webhook handling
+  - Refund/dispute flow for admin-cancelled showtimes (U8)
+  - `GET /showtimes/{id}/seat-map` admin view (U6) if approved
+- **Definition of Done:** a real gateway confirms a Pending hold end-to-end;
+  disputes/refunds are recorded against the original payment; admin seat-map returns
+  occupancy grid.
+- **Out of scope:** seat tiers (future), frontend polish.
+
+### Cross-cutting / non-functional (any sprint)
+
+- Dockerfile + docker-compose (API + SQL Server) for reproducible dev.
+- CI: build + smoke test on push.
+- Rotate the dev TMDB key (it was pasted in chat once).
+- Unit tests for services (currently smoke-tested only).
+
+### Approval required
+
+This plan does NOT change A1–A4, C1–C37, or any resolved U decision. It only
+schedules deferred items (U4, U6, U8, U10) and new frontend work. Human approval
+is required before any Phase 2 implementation begins.

@@ -230,7 +230,8 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 
 ## Next
 
-Backend Phase 1 is complete (Sprints 1–8). No further sprints are planned in the roadmap
-for the backend. Remaining deferred items (U4 money rounding, U8 reversal/disputes,
-U10 phase-2 gateway, CSV export, ad-hoc querying) stay open until a human scopes Phase 2.
-Phase 2 (React frontend) and deployment are out of scope for this phase.
+Backend Phase 1 is complete (Sprints 1–8). A **Phase 2 plan has been proposed** in
+`docs/Implementation.md` (Track A: React frontend Sprints 9–11; Track B: deferred
+backend work Sprints 12–13; plus cross-cutting Docker/CI). It is awaiting human
+approval before any implementation begins. Deferred items: U4, U6, U8, U10, CSV export,
+ad-hoc querying, seat tiers.
