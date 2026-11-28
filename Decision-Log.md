@@ -80,6 +80,7 @@ remaining small open details. Human-approved decisions (A1–A4) and confirmed r
 | D18 | U5 blocks movie edits/deletes when active bookings exist (400), but a duration change is the approved C21/C33 reschedule path and remains allowed — with the D17 availability guard and notifications. Showtime delete already refuses showtimes with reservations. | Derived (implementation, 2026-11-28) | Reconciles U5 ("block changes/deletes with active bookings") with C21/C33 (duration change must shift showtimes and keep reservations valid). Duration change is the one sanctioned exception. | Movie management, Rescheduling |
 | D19 | C36 notifications use an outbox + SMTP: `NotificationOutboxService` enqueues recipient/subject/body + JSON context in the causing transaction; `NotificationDeliveryWorker` drains via `EmailSender`, marking rows Sent/Failed with attempt counts. No SMTP host is configured in dev, so rows stay `Pending` for inspection. | Derived (implementation, 2026-11-28) | Outbox pattern keeps notification writes atomic with the business change while delivery happens asynchronously. An unconfigured SMTP host distinguishes "not attempted" from a delivery failure. | Notifications |
 | D20 | Sprint 8 reporting aggregates from existing tables without new schema: capacity = hall seat count minus active (ReleasedAt IS NULL) holds; revenue = sum of `PriceLocked` of seats on Confirmed reservations (D11), grouped by currency and showtime; failed attempts = all `BookingAttempt` rows (U13) with reason labels. Admin reservations view reuses `ReservationResponse` shape plus owner identity. | Derived (implementation, 2026-11-28) | C11/C35/D11/U13 require reporting over data already captured in Sprints 5–7; no new entities or migrations are needed. Admin-only endpoints (C2); non-admin → 403. | Reporting |
+| D21 | U4 money rounding (Sprint 12): all money is stored as `decimal(18,2)` and rounded half-up to 2 decimal places on entry (admin price) and at lock time (`PriceLocked`). Currency is a 3-letter code stored per showtime (U14). No fractional units below 2 decimals are persisted; revenue sums already-rounded locked prices (D11). | Derived (implementation, 2026-11-29) | U4 was the last open money detail; 2-decimal storage (decimal(18,2)) plus half-up rounding keeps sums exact and avoids floating-point drift. Currency stays per showtime (U14). | Money, Reporting |
 
 ## Resolved decisions — human answers recorded
 
@@ -88,7 +89,7 @@ remaining small open details. Human-approved decisions (A1–A4) and confirmed r
 | U1 | Booking window/upcoming boundary: is booking allowed while showtime is upcoming? What boundary — `starts_at >= now` or `> now`? | Booking allowed while showtime is **strictly future** (`starts_at > now`). Cancellation boundary per D7 remains `starts_at >= now` (boundary nuance — open detail #1). | Resolved |
 | U2 | "No seats available" API error contract (HTTP status/message) when booking fails for seat exhaustion. | **HTTP 409 Conflict** with a JSON body listing the taken seat IDs; client can retry or offer alternatives. | Resolved |
 | U3 | Payment confirmation gate: the flow between pending and confirmed is payment (PDF §15). Open: whether users can confirm without paying, auto-expiry of unpaid pendings, outcome details. | **Payment required** to reach Confirmed; if no payment within the 10-minute hold (C25), seats release → failure path (Expired, per C26). No confirm-without-payment. | Resolved |
-| U4 | Money representation: currency and decimal/rounding rules for ticket price (PDF example: EGP; locale/precision policy not defined). | **Decimal + currency** — price stored as decimal with a currency field (e.g., on Movie). Rounding policy — open detail. | Resolved (major), open detail |
+| U4 | Money representation: currency and decimal/rounding rules for ticket price (PDF example: EGP; locale/precision policy not defined). | **Decimal + currency** — price stored as decimal with a currency field on Showtime (`Showtime.Price` decimal(18,2), `Showtime.Currency` 3-letter code). Rounding: half-up to 2 decimals at entry and at lock time; no fractional currency units below 2 decimals (D21). | Resolved |
 | U5 | Admin policy for modifying/deleting movies/showtimes with active bookings: block, cascade-cancel, or allow? | **Block changes/deletes with active bookings**; movies soft-deleted (C22); showtime moves via the C33 rescheduling flow. | Resolved |
 | U6 | Admin seat-map view: per-showtime seat grid with occupancy — in scope? | **Excluded** — Phase 2; seat availability via capacity (D2). | Resolved |
 | U7 | Exact cancellation time limit (PDF §20). | **Approved:** users can cancel until **30 minutes before showtime starts** (grace period = 30 min); cancellation is rejected during the final 30 minutes and after showtime starts. | Resolved (approved) |
@@ -102,10 +103,10 @@ remaining small open details. Human-approved decisions (A1–A4) and confirmed r
 
 ## Remaining open details (deferred by decision — resolution stage: design/implementation)
 
-1. U4: money rounding policy for decimal ticket price — design stage.
-2. U8: refund edge cases and dispute handling for admin-cancelled showtimes — implementation stage.
-3. U10: Phase-2 payment gateway choice — implementation stage.
-4. U1: booking window boundary — open (recorded answer: booking allowed while strictly future, `starts_at > now`; not decided in this round).
+1. U8: refund edge cases and dispute handling for admin-cancelled showtimes — implementation stage.
+2. U10: Phase-2 payment gateway choice — implementation stage.
+3. U1: booking window boundary — open (recorded answer: booking allowed while strictly future, `starts_at > now`; not decided in this round).
+4. U6: admin seat-map view — excluded from initial scope (Phase 2).
 
 Non-essential unresolved details are deferred to design or implementation stages; no AI approvals invented (per Decision 2).
 
@@ -115,7 +116,7 @@ Non-essential unresolved details are deferred to design or implementation stages
   Reservation ID of the purchased set (human answer, point 4, Q14).
 - C26/C30 aligned: `Expired` only; `Released` status removed per user decision.
 - PDF §24 vs U13 (recorded override, noted earlier): U13 recorded decision stands — already_taken metric included.
-- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D20 after applying approved decisions.
+- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D21 after applying approved decisions.
 - Sprint 7 reconciliation (D17/D18): U5 blocks edits/deletes with active bookings, while
   C21/C33 require duration changes to auto-shift showtimes and keep reservations valid;
   the duration change is the one sanctioned exception, guarded by C17 availability (D17).

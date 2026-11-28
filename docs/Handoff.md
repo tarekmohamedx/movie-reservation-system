@@ -230,6 +230,6 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 
 ## Next
 
-Backend Phase 1 complete (Sprints 1–8). **Phase 2 Sprints 9–11 done** (frontend shell +
-auth + CORS + movie browsing/booking + admin UI with MiniMax design system). Track B
-(Sprints 12–13: deferred backend work) remains.
+Backend Phase 1 complete (Sprints 1–8). **Phase 2 Sprints 9–12 done** (frontend shell +
+auth + CORS + movie browsing/booking + admin UI + CSV export/date filters; U4 resolved).
+Sprint 13 (U10 payment gateway, U8 disputes, U6 seat-map) remains.

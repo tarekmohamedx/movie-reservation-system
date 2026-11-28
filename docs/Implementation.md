@@ -317,14 +317,23 @@ reservations 34, reports populated; non-admin → 403. `npm run build` 104 modul
 
 #### Sprint 12 — Money + reports finishing (U4, CSV, ad-hoc) — 3–4h
 
+**Status: done (2026-11-29).** U4 resolved (half-up to 2 decimals, D21); CSV export
+(`?format=csv`) on all three reports; date-range (`from`/`to`) filters on capacity,
+revenue and failed-attempts; `movieId` filter added to revenue/failed-attempts.
+Frontend AdminReports: date-range inputs + Apply/Clear + Download CSV buttons.
+
 - **Goal:** Resolve U4 and add report export/query conveniences.
 - **Files/modules:**
-  - `Requirements.md` / `Decision-Log.md` (U4 rounding decision recorded)
-  - `src/MovieReservationSystem.Api/Controllers/ReportController.cs` (CSV export, date-range/ad-hoc filters)
-  - `src/MovieReservationSystem.Core/Services/` (rounding helper if U4 lands as a rule)
+  - `Requirements.md` / `Decision-Log.md` (U4 resolved, D21)
+  - `src/MovieReservationSystem.Api/Controllers/ReportController.cs` (CSV export, date-range + movieId filters, ToCsv helper)
+  - `frontend/src/api/admin.ts` (`downloadReportCsv`)
+  - `frontend/src/pages/admin/AdminReports.tsx` (date filters + CSV download)
 - **Definition of Done:** U4 rounding policy documented and applied consistently;
-  `GET /reports/*?format=csv` (or dedicated endpoints) returns CSV; ad-hoc date-range
-  filters work on all three reports.
+  `GET /reports/*?format=csv` returns CSV; ad-hoc date-range filters work on all three
+  reports.
+- **Verified:** capacity CSV 200 with header row; failed-attempts CSV 22 lines;
+  revenue (Nov–Dec 2026) 3 items; failed (Nov–Dec 2026) 20; `dotnet build` 0 warnings,
+  0 errors; `npm run build` 104 modules, 0 errors.
 - **Out of scope:** payment gateway (Sprint 13); admin seat-map (U6).
 
 #### Sprint 13 — Payment gateway + refund disputes + admin seat-map (U8, U10, U6) — 4h

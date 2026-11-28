@@ -1,4 +1,4 @@
-# Review Questions — Sprints 3–11 (Movie Reservation System)
+# Review Questions — Sprints 3–12 (Movie Reservation System)
 
 Saved for later practice. Each sprint's questions were added after that sprint.
 Each question is a scenario. Answers are at the bottom — cover them up first.
@@ -184,6 +184,21 @@ showtime, and how is the cancelled state shown in the table?
 
 ---
 
+## Sprint 12 — extra questions (money + reports)
+
+**Q34. U4 rounding (D21, Sprint 12)**
+What is the money rounding policy, to how many decimals, and in which direction?
+
+**Q35. CSV export (Sprint 12)**
+How do you get a CSV of the capacity report, and what Content-Type does the API
+return?
+
+**Q36. Date-range filters (Sprint 12)**
+Which three reports support `from`/`to` date-range filters, and what happens when
+both are omitted?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -322,3 +337,15 @@ ShowtimeCancelled reservations.
 **Q33.** It calls `POST /showtimes/{id}/cancel`, which soft-cancels the showtime and
 marks affected reservations `ShowtimeCancelled`. The table shows a "Cancelled" badge
 and hides the Cancel button for that row (Delete remains).
+
+**Q34.** Half-up to **2 decimal places**; all money stored as `decimal(18,2)`. Rounding
+applies on entry (admin price) and at lock time (`PriceLocked`); currency is a
+3-letter code per showtime (U14). No fractional units below 2 decimals are
+persisted (D21).
+
+**Q35.** `GET /reports/capacity?format=csv` (also revenue and failed-booking-attempts).
+The API returns `Content-Type: text/csv; charset=utf-8` with a header row and one
+row per record; the frontend "Download CSV" button triggers a browser download.
+
+**Q36.** Capacity, revenue and failed-booking-attempts all support `from`/`to`. When both
+are omitted, the full (unfiltered) dataset is returned.

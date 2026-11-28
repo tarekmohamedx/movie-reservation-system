@@ -113,7 +113,7 @@ export interface CapacityItem {
   startTime: string; price: number; currency: string; isCancelled: boolean;
   capacity: number; reserved: number; available: number;
 }
-export async function reportCapacity(filters: { movieId?: string; hallId?: string; date?: string } = {}): Promise<CapacityItem[]> {
+export async function reportCapacity(filters: { movieId?: string; hallId?: string; date?: string; from?: string; to?: string } = {}): Promise<CapacityItem[]> {
   const { data } = await api.get<CapacityItem[]>('/reports/capacity', { params: filters });
   return data;
 }
@@ -131,7 +131,13 @@ export interface FailedAttempt {
   cinemaName: string; hallName: string; startTime: string; reason: string; seatLabels: string;
   attemptedAt: string; reservationId: string | null;
 }
-export async function reportFailedAttempts(filters: { from?: string; to?: string; reason?: number; showtimeId?: string; userId?: string } = {}): Promise<FailedAttempt[]> {
+export async function reportFailedAttempts(filters: { from?: string; to?: string; reason?: number; showtimeId?: string; userId?: string; movieId?: string } = {}): Promise<FailedAttempt[]> {
   const { data } = await api.get<FailedAttempt[]>('/reports/failed-booking-attempts', { params: filters });
+  return data;
+}
+
+// ---------- CSV export (Sprint 12) ----------
+export async function downloadReportCsv(path: string, params: Record<string, unknown> = {}): Promise<string> {
+  const { data } = await api.get<string>(path, { params: { ...params, format: 'csv' }, responseType: 'text' });
   return data;
 }

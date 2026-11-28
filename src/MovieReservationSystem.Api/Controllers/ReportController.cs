@@ -21,6 +21,9 @@ public class ReportController : ControllerBase
         [FromQuery] Guid? movieId,
         [FromQuery] Guid? hallId,
         [FromQuery] DateTime? date,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
+        [FromQuery] string? format,
         CancellationToken ct)
     {
         var showtimesQuery = _db.Showtimes
@@ -31,6 +34,8 @@ public class ReportController : ControllerBase
         if (movieId.HasValue) showtimesQuery = showtimesQuery.Where(s => s.MovieId == movieId.Value);
         if (hallId.HasValue) showtimesQuery = showtimesQuery.Where(s => s.HallId == hallId.Value);
         if (date.HasValue) showtimesQuery = showtimesQuery.Where(s => s.StartTime.Date == date.Value.Date);
+        if (from.HasValue) showtimesQuery = showtimesQuery.Where(s => s.StartTime >= from.Value);
+        if (to.HasValue) showtimesQuery = showtimesQuery.Where(s => s.StartTime <= to.Value);
 
         var showtimes = await showtimesQuery.OrderBy(s => s.StartTime).ToListAsync(ct);
 
@@ -66,6 +71,19 @@ public class ReportController : ControllerBase
                 cap, res, cap - res);
         }).ToList();
 
+        if (IsCsv(format))
+        {
+            var csv = ToCsv(
+                new[] { "ShowtimeId", "Movie", "Cinema", "Hall", "Start", "Price", "Currency", "Cancelled", "Capacity", "Reserved", "Available" },
+                items.Select(i => new[]
+                {
+                    i.ShowtimeId.ToString(), i.MovieTitle, i.CinemaName, i.HallName,
+                    i.StartTime.ToString("u"), i.Price.ToString("0.00"), i.Currency,
+                    i.IsCancelled.ToString(), i.Capacity.ToString(), i.Reserved.ToString(), i.Available.ToString()
+                }));
+            return Content(csv, "text/csv; charset=utf-8", System.Text.Encoding.UTF8);
+        }
+
         return Ok(items);
     }
 
@@ -74,6 +92,8 @@ public class ReportController : ControllerBase
     public async Task<IActionResult> Revenue(
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
+        [FromQuery] Guid? movieId,
+        [FromQuery] string? format,
         CancellationToken ct)
     {
         var query = _db.Reservations
@@ -85,6 +105,7 @@ public class ReportController : ControllerBase
 
         if (from.HasValue) query = query.Where(r => r.Showtime.StartTime >= from.Value);
         if (to.HasValue) query = query.Where(r => r.Showtime.StartTime <= to.Value);
+        if (movieId.HasValue) query = query.Where(r => r.Showtime.MovieId == movieId.Value);
 
         var reservations = await query.ToListAsync(ct);
 
@@ -108,7 +129,22 @@ public class ReportController : ControllerBase
             .OrderBy(t => t.Currency)
             .ToList();
 
-        return Ok(new RevenueReport(totals, items));
+        var report = new RevenueReport(totals, items);
+
+        if (IsCsv(format))
+        {
+            var csv = ToCsv(
+                new[] { "ShowtimeId", "Movie", "Cinema", "Hall", "Start", "Currency", "ConfirmedSeats", "Revenue" },
+                items.Select(i => new[]
+                {
+                    i.ShowtimeId.ToString(), i.MovieTitle, i.CinemaName, i.HallName,
+                    i.StartTime.ToString("u"), i.Currency, i.ConfirmedSeats.ToString(),
+                    i.Revenue.ToString("0.00")
+                }));
+            return Content(csv, "text/csv; charset=utf-8", System.Text.Encoding.UTF8);
+        }
+
+        return Ok(report);
     }
 
     /// <summary>C35/U13: failed booking attempts, including 'already_taken'.</summary>
@@ -119,6 +155,8 @@ public class ReportController : ControllerBase
         [FromQuery] int? reason,
         [FromQuery] Guid? showtimeId,
         [FromQuery] Guid? userId,
+        [FromQuery] Guid? movieId,
+        [FromQuery] string? format,
         CancellationToken ct)
     {
         var query = _db.BookingAttempts
@@ -132,6 +170,7 @@ public class ReportController : ControllerBase
         if (reason.HasValue) query = query.Where(ba => (int)ba.Reason == reason.Value);
         if (showtimeId.HasValue) query = query.Where(ba => ba.ShowtimeId == showtimeId.Value);
         if (userId.HasValue) query = query.Where(ba => ba.UserId == userId.Value);
+        if (movieId.HasValue) query = query.Where(ba => ba.Showtime.MovieId == movieId.Value);
 
         var items = await query
             .OrderByDescending(ba => ba.AttemptedAt)
@@ -141,6 +180,38 @@ public class ReportController : ControllerBase
                 ba.Showtime.StartTime, ba.Reason.ToString(), ba.SeatLabels, ba.AttemptedAt, ba.ReservationId))
             .ToListAsync(ct);
 
+        if (IsCsv(format))
+        {
+            var csv = ToCsv(
+                new[] { "Id", "User", "ShowtimeId", "Movie", "Cinema", "Hall", "Start", "Reason", "Seats", "AttemptedAt", "ReservationId" },
+                items.Select(i => new[]
+                {
+                    i.Id.ToString(), i.Username, i.ShowtimeId.ToString(), i.MovieTitle, i.CinemaName, i.HallName,
+                    i.StartTime.ToString("u"), i.Reason, i.SeatLabels, i.AttemptedAt.ToString("u"),
+                    i.ReservationId?.ToString() ?? string.Empty
+                }));
+            return Content(csv, "text/csv; charset=utf-8", System.Text.Encoding.UTF8);
+        }
+
         return Ok(items);
+    }
+
+    private static bool IsCsv(string? format) =>
+        string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase);
+
+    private static string ToCsv(IEnumerable<string> header, IEnumerable<IEnumerable<string>> rows)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(string.Join(",", header.Select(EscapeCsv)));
+        foreach (var row in rows)
+            sb.AppendLine(string.Join(",", row.Select(EscapeCsv)));
+        return sb.ToString();
+    }
+
+    private static string EscapeCsv(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        return value;
     }
 }

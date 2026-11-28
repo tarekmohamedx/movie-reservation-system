@@ -154,7 +154,8 @@ The user can view the full details of any ticket.
   the showtime price to 120 EGP. Only new bookings use the new price.
 - This design leaves room for future seat types, such as VIP pricing.
 - Stored as **decimal + currency**, both on the **Showtime** (approved — Decision Log U14;
-  this supersedes the earlier "currency field on Movie" wording). Rounding policy TBD — U4.
+  this supersedes the earlier "currency field on Movie" wording). Rounding: half-up to 2
+  decimals on entry and at lock time (D21); no fractional units below 2 decimals.
 
 ## Reservation Status
 
@@ -259,9 +260,9 @@ schedule
 
 ## Open questions / ambiguities (deferred to design/implementation stages)
 
-1. Money rounding policy for decimal ticket price (U4) — design stage.
-2. Refund edge cases and dispute handling when admin cancels a showtime (U8) — implementation stage.
-3. Phase-2 payment gateway decision (U10) — implementation stage.
-4. U1 (booking window boundary — `starts_at > now` vs `>= now`): not decided in this round (recorded answer: strictly future).
+1. Refund edge cases and dispute handling when admin cancels a showtime (U8) — implementation stage.
+2. Phase-2 payment gateway decision (U10) — implementation stage.
+3. U1 (booking window boundary — `starts_at > now` vs `>= now`): not decided in this round (recorded answer: strictly future).
+4. U4 (money rounding) — resolved: half-up to 2 decimals (D21).
 
 Non-essential unresolved details are deferred to design or implementation stages; no AI approvals invented (see Decision Log, Decision 2).
