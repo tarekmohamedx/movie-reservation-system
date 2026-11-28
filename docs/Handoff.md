@@ -2,7 +2,7 @@
 
 ## State
 
-Backend Phase 1. **Sprints 1–3 complete.** Sprint 4 (showtimes + conflict rules) is next.
+Backend Phase 1. **Sprints 1–4 complete.** Sprint 5 (reservation flow) is next.
 Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of truth for rules.
 
 ## Done
@@ -23,6 +23,14 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 **Sprint 2 — auth & authorization**
 - `POST /account/signup`, `POST /account/login` (JWT with role claims), password hashing.
 - `POST /users/{id}/promote` — Admin only (C3).
+
+**Sprint 4 — showtimes + conflict rules**
+- `ShowtimeService` (ValidateNewShowtime, BlocksOverlap, D10 25-min break) and
+  `ShowtimeController` (create/list/get/delete).
+- Conflict rejection within a hall: overlapping blocks, missing breaks (C20);
+  next showtime ≥ previous start + duration + 25 min (D10).
+- Showtime start must sit inside the movie's per-cinema availability window (C17).
+- `Showtime` carries price + currency per U14.
 
 **Sprint 3 — cinemas, halls, seat generation, movies, genres, availability**
 - `MovieAvailability` entity + `Sprint3_MovieAvailability` migration (C17).
@@ -49,13 +57,16 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 | GET | `/movies`, `/movies/{id}` | anonymous |
 | GET | `/movies/tmdb/search?query=` | Admin |
 | POST/PUT/DELETE | `/movies`, `/movies/{id}` | Admin |
+| GET | `/showtimes`, `/showtimes/{id}` | anonymous |
+| POST/DELETE | `/showtimes`, `/showtimes/{id}` | Admin |
 | GET | `/health` | anonymous |
 | GET | `/tmdb/movies/{id}` | anonymous (dev/debug only) |
 
 ### Verified (2026-11-28, local run against LocalDB)
 
-`dotnet build` → 0 warnings, 0 errors. Smoke test results:
+`dotnet build` → 0 warnings, 0 errors. Smoke test results (Sprints 3 + 4):
 
+**Sprint 3**
 - cinema create → 201; hall `rows=5, seatsPerRow=4` → 20 seats `A1..E4`;
   hall `rowSizes=[8,10,8]` → 26 seats; hall `rows=0` → 400 `"rows must be at least 1."`
 - movie by TMDB id 550 → title/runtime/poster/genres pulled; availability window stored.
@@ -63,6 +74,16 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
   genres) beats TMDB values.
 - soft delete → 204, then `GET /movies/{id}` → 404 and the movie leaves the list.
 - regular user creating a cinema → 403; duplicate genre → 409.
+
+**Sprint 4**
+- showtime create (inside availability window) → 201.
+- overlapping start → 400 `"Showtime conflicts with an existing showtime in this hall..."`.
+- missing break (only 10 min after movie ends) → 400 (same message).
+- sequential showtime (start + duration + 25 min) → 201.
+- start outside availability window → 400 `"Showtime start is outside the movie's availability window."`.
+- movie not available at that cinema → 400 `"Movie is not available at this cinema."`.
+- non-admin creating showtime → 403.
+- `GET /showtimes?hallId=`, `?date=` filters work; delete without reservations → 204, then GET → 404.
 
 ## Decisions captured during implementation
 
@@ -83,17 +104,19 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
    U10 payment gateway (implementation).
 4. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprint 3 was verified by the smoke
    test above, not by a written scenario list.
-5. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City`, halls
-   `Hall 1` (5×4) and `Hall 2` (8,10,8), movies `Fight Club` and a soft-deleted
-   `Fight Club (Director Cut)`, genre `IMAX Only`, plus a throwaway `user#####` account.
-   Delete or reuse it as you like.
+5. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City` (and `Maadi Mall`),
+   halls `Hall 1` (5×4) and `Hall 2` (8,10,8), movies `Fight Club` (+ soft-deleted
+   `Fight Club (Director Cut)`), genre `IMAX Only`, showtimes for Fight Club on 2026-11-30,
+   plus throwaway `user#####` accounts. Delete or reuse as you like.
 6. The TMDB key was pasted in chat once — rotate it at themoviedb.org if that transcript is shared.
 
 ## Next
 
-**Sprint 4 — showtimes + conflict rules (C17, C18, C20, D10)**
-- `ShowtimeController` + `ShowtimeService`: create showtime (movie + hall + start + price + currency).
-- Reject conflicts in the same hall: same start, overlapping duration, missing breaks;
-  next showtime ≥ previous start + duration + 10 min + 15 min (D10).
-- Reject starts outside the movie's availability window for that cinema (C17).
-- Out of scope: duration-change auto-shift (C21, Sprint 7).
+**Sprint 5 — reservation flow (C8, C9, C12, A1, A2, A3, A4, D12, U2, C26, D6)**
+- User fetches movies + showtimes per date (C8); seat availability per showtime (C9, C12).
+- User selects seats, creates all-or-nothing reservation with 10-min Pending hold
+  (A1, A4, C25, D12); DB-level no-double-booking (A2/A3 — conditional unique index).
+- Double-book → HTTP 409 listing taken seats (U2); expiry → seats released (C26, D6).
+- `ReservationController`: `ListMyReservations` (C34), `CreateReservation`, `CancelReservation` (C31, D7).
+- `PendingExpiryWorker` background job.
+- Out of scope: payment (Sprint 6), admin cancel (Sprint 7), notifications (Sprint 7), reports (Sprint 8).

@@ -38,9 +38,28 @@ Which package vulnerabilities were fixed in Sprint 3?
 
 ---
 
-## Answers
+## Sprint 4 — extra questions
 
-**Q1.** `400` — `Each cinema can appear only once in the availability list.`
+**Q8. Conflict rule (C20, D10)**
+Two showtimes in the same hall: movie A (139 min) at 20:00 and movie B at 22:30.
+Does B conflict? Why or why not? (Hint: block = start + duration + 25.)
+
+**Q9. Availability window (C17)**
+A showtime starts at 23:30 on the last day of a movie's availability window,
+and the movie runs 140 minutes. Is this allowed? Why?
+
+**Q10. Who can create a showtime?**
+Which role, and which endpoint?
+
+---
+
+## Answers (Sprint 4)
+
+**Q8.** 20:00 block ends at 20:00 + 139 + 25 = 22:44. B starts at 22:30 < 22:44 → **conflict** (overlapping blocks). B must start at ≥ 22:44.
+
+**Q9.** **Yes, allowed.** C17: only the *start* must be inside the window; the showtime may end after the window closes (example in Requirements.md: 11 PM showtime on the last day is fine even past midnight).
+
+**Q10.** Admin only — `POST /showtimes`. Non-admin → 403.
 `MovieAvailability` has a composite primary key `(MovieId, CinemaId)`, so one window
 per cinema per movie. Workaround: extend the single window to cover both periods.
 

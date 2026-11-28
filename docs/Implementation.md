@@ -76,6 +76,10 @@ availability windows required on movie-at-cinema; seed admin = dev credentials.
 
 ## Sprint 4 — Showtimes + conflict rules (C17, C18, C20, D10) — 3–4h
 
+**Status: done (2026-11-28).** `ShowtimeService` (ValidateNewShowtime, BlocksOverlap, D10
+25-min break), `ShowtimeController` (create/list/get/delete), availability-window and
+conflict checks verified by smoke test.
+
 - **Goal:** Admin creates showtimes (movie + hall + start; C18); conflict rejection
   within a hall — same start, overlapping duration, missing breaks (C20);
   D10: next showtime in hall ≥ previous start + duration + 25 min; C17: showtime
