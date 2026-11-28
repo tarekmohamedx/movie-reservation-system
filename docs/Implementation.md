@@ -94,10 +94,14 @@ conflict checks verified by smoke test.
 
 ## Sprint 5 — Reservation flow (C8, C9, C12, A1, A2, A3, A4, D12, U2, C26, D6) — 4h
 
+**Status: done (2026-11-28).** `Sprint5_ReservationHolds` migration; seat availability,
+atomic multi-seat Pending holds, DB-level uniqueness, 409 on taken seats, expiry worker
+and user cancellation verified by smoke test + concurrent-race check.
+
 - **Goal:** User fetch movies + showtimes per date (C8); seat availability per
   showtime (C9, C12); user selects seats, creates all-or-nothing reservation with
   10-min Pending hold (A1, A4, C25, D12); DB-level no-double-booking
-  (A2/A3 — conditional unique index + Sprint 6 migration); double-book →
+  (A2/A3 — conditional unique index in this sprint's migration); double-book →
   HTTP 409 listing taken seats (U2); expiry → seats released back (C26, D6).
 - **Files/modules:**
   - `src/MovieReservationSystem.Api/Controllers/MovieController.cs`
@@ -107,12 +111,20 @@ conflict checks verified by smoke test.
     `CancelReservation`, C31/D7)
   - `src/MovieReservationSystem.Core/Services/SeatAvailabilityService.cs`
   - `src/MovieReservationSystem.Core/Services/ReservationService.cs`
-  - `src/MovieReservationSystem.Infrastructure/Jobs/PendingExpiryWorker.cs`
-  - Migrations: `Seats`, `ReservationSeats`, conditional unique index
-    (`WHERE Status IN (1,2)` — Pending/Confirmed, per A2/A3/D12)
+  - `src/MovieReservationSystem.Api/Jobs/PendingExpiryWorker.cs`
+  - Migration `Sprint5_ReservationHolds`: `ShowtimeId` + `ReleasedAt` on
+     `ReservationSeats`, `BookingAttempts` table, filtered unique index
+     `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL` (D13; A2/A3/D12,
+     active = Pending/Confirmed)
+   - `src/MovieReservationSystem.Core/Entities/BookingAttempt.cs` (U13)
 - **Definition of Done:** booking creates Reservation + ReservationSeat rows
   atomically (A4), status `Pending`, expires in 10 min; expired → seats released;
   concurrent double-book of one seat → one 409 (U2) + one success (A2/A3).
+- **Verified:** `GET /movies?date=`, `GET /showtimes/{id}/seats`, 2-seat hold → 201,
+  double-book → 409 with taken IDs + `already_taken` attempt logged, ticket visibility
+  owner/admin 200 vs other user 404, duplicate/wrong-hall seats → 400, admin booking →
+  403 (U12), cancel → 204 + seats released, forced expiry → `Expired` + seats released,
+  re-book released seat → 201, simultaneous requests → 201 + 409.
 - **Out of scope:** Payment transitions (Sprint 6), admin cancel (Sprint 7),
   notifications (Sprint 7), reports (Sprint 8).
 

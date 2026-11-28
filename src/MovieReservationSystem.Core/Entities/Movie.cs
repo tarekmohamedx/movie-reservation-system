@@ -13,4 +13,5 @@ public class Movie
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public ICollection<MovieGenre> MovieGenres { get; set; } = new List<MovieGenre>();
     public ICollection<MovieAvailability> Availabilities { get; set; } = new List<MovieAvailability>();
+    public ICollection<Showtime> Showtimes { get; set; } = new List<Showtime>();
 }

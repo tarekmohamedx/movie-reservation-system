@@ -70,6 +70,7 @@ the D3 model shape, and remaining small open details.
 | D10 | A hall's next showtime starts no earlier than the previous showtime start + movie duration + 10 min + 15 min. | Confirmed | Formalization of C19 scheduling rule. | Showtime scheduling |
 | D11 | Revenue = sum of locked-in ticket prices of confirmed reservations. | Confirmed | Grounded in C29 (price locked at booking) + C35 (revenue reporting). | Reporting |
 | D12 | While Pending, the seats are active holds — A2/A3 no-double-booking invariants treat Pending and Confirmed as active states. | Confirmed | A2 says "active reservations"; C25 defines pending holds. | Seat reservation |
+| D13 | DB-level no-double-booking (Sprint 5 implementation shape): `ReservationSeat` carries a denormalised `ShowtimeId` and nullable `ReleasedAt`; unique filtered index `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL`. Cancel/Expire sets `ReleasedAt`, freeing the seat for that showtime (D6, C24). `already_taken` attempts are persisted in `BookingAttempts` (U13). | Derived (implementation, 2026-11-28) | A SQL Server filtered index cannot join to `Reservation.Status`; a nullable release mark on the indexed row encodes the active states of D12 without changing A2/A3. | Seat reservation, Reporting |
 
 ## Resolved decisions — human answers recorded
 

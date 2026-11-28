@@ -22,6 +22,38 @@ namespace MovieReservationSystem.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MovieReservationSystem.Core.Entities.BookingAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AttemptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SeatLabels")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ShowtimeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShowtimeId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BookingAttempts");
+                });
+
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Cinema", b =>
                 {
                     b.Property<Guid>("Id")
@@ -260,17 +292,28 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("ReservationId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("SeatId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("ShowtimeId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ReservationId");
 
-                    b.HasIndex("SeatId");
+                    b.HasIndex("ShowtimeId");
+
+                    b.HasIndex("SeatId", "ShowtimeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ReservationSeats_ActiveSeatPerShowtime")
+                        .HasFilter("[ReleasedAt] IS NULL");
 
                     b.ToTable("ReservationSeats");
                 });
@@ -372,6 +415,25 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("MovieReservationSystem.Core.Entities.BookingAttempt", b =>
+                {
+                    b.HasOne("MovieReservationSystem.Core.Entities.Showtime", "Showtime")
+                        .WithMany()
+                        .HasForeignKey("ShowtimeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MovieReservationSystem.Core.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Showtime");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Hall", b =>
                 {
                     b.HasOne("MovieReservationSystem.Core.Entities.Cinema", "Cinema")
@@ -465,9 +527,17 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MovieReservationSystem.Core.Entities.Showtime", "Showtime")
+                        .WithMany()
+                        .HasForeignKey("ShowtimeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Reservation");
 
                     b.Navigation("Seat");
+
+                    b.Navigation("Showtime");
                 });
 
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Seat", b =>
@@ -490,7 +560,7 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("MovieReservationSystem.Core.Entities.Movie", "Movie")
-                        .WithMany()
+                        .WithMany("Showtimes")
                         .HasForeignKey("MovieId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -522,6 +592,8 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                     b.Navigation("Availabilities");
 
                     b.Navigation("MovieGenres");
+
+                    b.Navigation("Showtimes");
                 });
 
             modelBuilder.Entity("MovieReservationSystem.Core.Entities.Reservation", b =>

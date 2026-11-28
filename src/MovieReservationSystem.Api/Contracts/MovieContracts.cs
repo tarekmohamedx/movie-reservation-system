@@ -43,7 +43,19 @@ public record MovieResponse(
     int DurationMinutes,
     DateTime? ReleaseDate,
     List<string> Genres,
-    List<MovieAvailabilityResponse> Availability);
+    List<MovieAvailabilityResponse> Availability,
+    List<ShowtimeSummaryResponse>? Showtimes = null);
+
+/// <summary>Showtime included in the "movies for a date" response (C8).</summary>
+public record ShowtimeSummaryResponse(
+    Guid Id,
+    DateTime StartTime,
+    decimal Price,
+    string Currency,
+    Guid HallId,
+    string HallName,
+    Guid CinemaId,
+    string CinemaName);
 
 /// <summary>Candidate returned by the TMDB search endpoint (admin picks one to add).</summary>
 public record TmdbCandidate(

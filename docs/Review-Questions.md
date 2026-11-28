@@ -1,6 +1,6 @@
-# Review Questions — Sprint 3 (Movie Reservation System)
+# Review Questions — Sprints 3–5 (Movie Reservation System)
 
-Saved for later practice (skip now, return before Sprint 4).
+Saved for later practice. Each sprint's questions were added after that sprint.
 Each question is a scenario. Answers are at the bottom — cover them up first.
 
 ## Questions
@@ -53,15 +53,33 @@ Which role, and which endpoint?
 
 ---
 
-## Answers (Sprint 4)
+## Sprint 5 — extra questions
+
+**Q11. All-or-nothing (A1, A4, A3)**
+A user selects seats A1 and A2. A2 is already held by someone else.
+What happens to A1? Why?
+
+**Q12. Which statuses are "active"? (D12, D13)**
+Someone suggests a filtered unique index `WHERE Status IN (1,2)`.
+Which statuses are those, and why is that wrong?
+
+**Q13. Cancellation boundary (D7)**
+A showtime starts in 25 minutes. The user calls `DELETE /reservations/{id}`.
+What status code, and why? What if it starts in 45 minutes?
+
+---
+
+## Answers
+
+**Q1.** `400` — `Each cinema can appear only once in the availability list.`
+`MovieAvailability` has a composite primary key `(MovieId, CinemaId)`, so one window
+per cinema per movie. Workaround: extend the single window to cover both periods.
 
 **Q8.** 20:00 block ends at 20:00 + 139 + 25 = 22:44. B starts at 22:30 < 22:44 → **conflict** (overlapping blocks). B must start at ≥ 22:44.
 
 **Q9.** **Yes, allowed.** C17: only the *start* must be inside the window; the showtime may end after the window closes (example in Requirements.md: 11 PM showtime on the last day is fine even past midnight).
 
 **Q10.** Admin only — `POST /showtimes`. Non-admin → 403.
-`MovieAvailability` has a composite primary key `(MovieId, CinemaId)`, so one window
-per cinema per movie. Workaround: extend the single window to cover both periods.
 
 **Q2.** 20 seats, labels `A1` … `E4`. With `rows = 0` → `400 "rows must be at least 1."`
 (Seat generation lives in `HallService.GenerateSeats`; rows are lettered A–Z.)
@@ -81,3 +99,16 @@ showtimes/history remain available (C22).
 Fixed: `Microsoft.OpenApi` 2.0.0 → 2.7.5 (CVE-2026-49451), and
 `System.Security.Cryptography.Pkcs` / `.Xml` 9.0.4 / 9.0.0 → 9.0.23
 (CVE-2026-84008, CVE-2026-32203 + 8 others). Build is now 0 warnings.
+
+**Q11.** **Nothing is reserved** — A1 is not held. A2 is detected as taken → 409 with
+the taken seat IDs (U2); the whole request fails in one transaction (A1/A4). The filtered
+unique index also stops a simultaneous race from double-booking (A3).
+
+**Q12.** `1 = Confirmed`, `2 = Cancelled`. Wrong both ways: Cancelled must free the seat
+(D6) but would still block it, and `Pending` (0) — an active hold (D12) — would be
+**excluded**. The implemented index is `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL`
+(D13), which covers Pending + Confirmed and excludes released rows.
+
+**Q13.** **25 min → 400.** D7: cancellation is allowed only while the start is more than
+30 minutes away. **45 min → 204**, status becomes `Cancelled` and the seats are released
+(D6). (Booking itself is allowed while strictly future, U1.)

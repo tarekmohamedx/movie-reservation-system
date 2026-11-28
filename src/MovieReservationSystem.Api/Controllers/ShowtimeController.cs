@@ -59,6 +59,32 @@ public class ShowtimeController : ControllerBase
             : Ok(showtime);
     }
 
+    /// <summary>C9/C12/D9: every hall seat with its availability for this showtime.</summary>
+    [HttpGet("{id:guid}/seats")]
+    public async Task<IActionResult> Seats(Guid id, CancellationToken ct)
+    {
+        var showtime = await _db.Showtimes.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (showtime is null) return NotFound(new { error = "Showtime not found." });
+
+        var seats = await _db.Seats
+            .Where(s => s.HallId == showtime.HallId)
+            .ToListAsync(ct);
+        var taken = (await _db.ReservationSeats
+                .Where(rs => rs.ShowtimeId == id && rs.ReleasedAt == null)
+                .Select(rs => rs.SeatId)
+                .ToListAsync(ct))
+            .ToHashSet();
+
+        return Ok(new
+        {
+            showtimeId = id,
+            hallId = showtime.HallId,
+            capacity = seats.Count,
+            available = seats.Count - taken.Count,
+            seats = SeatAvailabilityService.Build(seats, taken)
+        });
+    }
+
     [HttpPost]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create([FromBody] ShowtimeCreateRequest request, CancellationToken ct)

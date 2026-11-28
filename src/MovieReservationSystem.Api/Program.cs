@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MovieReservationSystem.Api.Services;
+using MovieReservationSystem.Api.Jobs;
 using MovieReservationSystem.Infrastructure.External;
 using MovieReservationSystem.Infrastructure.Persistence;
 using MovieReservationSystem.Infrastructure.Seed;
@@ -40,6 +41,7 @@ builder.Services.AddDbContext<MovieReservationDbContext>(o =>
 builder.Services.Configure<TmdbOptions>(builder.Configuration.GetSection("Tmdb"));
 builder.Services.AddHttpClient<TmdbClient>();
 builder.Services.AddScoped<SeedAdminService>();
+builder.Services.AddHostedService<PendingExpiryWorker>();
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));

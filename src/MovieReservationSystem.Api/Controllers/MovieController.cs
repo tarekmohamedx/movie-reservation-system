@@ -21,11 +21,48 @@ public class MovieController : ControllerBase
         _tmdb = tmdb;
     }
 
+    /// <summary>
+    /// C8: browse movies, optionally with their showtimes for one UTC date
+    /// (e.g. <c>GET /movies?date=2026-12-01</c>).
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken ct)
+    public async Task<IActionResult> List([FromQuery] DateTime? date, CancellationToken ct)
     {
-        var movies = await Project(_db.Movies.Where(m => !m.IsDeleted).OrderByDescending(m => m.CreatedAt))
-            .ToListAsync(ct);
+        var query = _db.Movies.Where(m => !m.IsDeleted);
+        DateTime? dayStart = null;
+        DateTime? dayEnd = null;
+        if (date is not null)
+        {
+            dayStart = date.Value.Date;
+            dayEnd = dayStart.Value.AddDays(1);
+            var from = dayStart.Value;
+            var to = dayEnd.Value;
+            query = query.Where(m => m.Showtimes.Any(s => s.StartTime >= from && s.StartTime < to));
+        }
+
+        var movies = await Project(query.OrderByDescending(m => m.CreatedAt)).ToListAsync(ct);
+        if (dayStart is not null && movies.Count > 0)
+        {
+            var ids = movies.Select(m => m.Id).ToList();
+            var from = dayStart.Value;
+            var to = dayEnd!.Value;
+            var showtimes = await _db.Showtimes
+                .Where(s => ids.Contains(s.MovieId) && s.StartTime >= from && s.StartTime < to)
+                .Include(s => s.Hall).ThenInclude(h => h.Cinema)
+                .OrderBy(s => s.StartTime)
+                .ToListAsync(ct);
+
+            var byMovie = showtimes.GroupBy(s => s.MovieId).ToDictionary(
+                g => g.Key,
+                g => g.Select(s => new ShowtimeSummaryResponse(
+                    s.Id, s.StartTime, s.Price, s.Currency,
+                    s.HallId, s.Hall.Name, s.Hall.CinemaId, s.Hall.Cinema.Name)).ToList());
+
+            movies = movies
+                .Select(m => m with { Showtimes = byMovie.GetValueOrDefault(m.Id, new List<ShowtimeSummaryResponse>()) })
+                .ToList();
+        }
+
         return Ok(movies);
     }
 

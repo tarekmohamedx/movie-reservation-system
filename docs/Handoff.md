@@ -2,7 +2,7 @@
 
 ## State
 
-Backend Phase 1. **Sprints 1–4 complete.** Sprint 5 (reservation flow) is next.
+Backend Phase 1. **Sprints 1–5 complete.** Sprint 6 (payment + status transitions) is next.
 Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of truth for rules.
 
 ## Done
@@ -23,6 +23,19 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 **Sprint 2 — auth & authorization**
 - `POST /account/signup`, `POST /account/login` (JWT with role claims), password hashing.
 - `POST /users/{id}/promote` — Admin only (C3).
+
+**Sprint 5 — reservation flow**
+- `GET /movies?date=YYYY-MM-DD` (C8) returns movies with their showtimes for that UTC date.
+- `GET /showtimes/{id}/seats` (C9/C12/D9) lists every hall seat with `isAvailable`.
+- `POST /reservations` claims one or more seats atomically as `Pending` with a 10-minute
+  hold (A1/A4/C25); all-or-nothing; 409 + taken seat IDs on conflict (U2).
+- DB-level uniqueness (A2/A3/D13): filtered unique index on
+  `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL`; `ReleasedAt` is set on Cancel/Expire.
+- `GET /reservations` (status filter), `GET /reservations/{id}`, `DELETE /reservations/{id}`
+  (C31/D7 — until 30 min before start). U12: admins cannot book.
+- `PendingExpiryWorker` (5 s poll) marks unpaid holds `Expired` and releases seats (C26/D6).
+- `BookingAttempts` table records `already_taken` attempts for the Sprint 8 report (U13).
+- Migration `Sprint5_ReservationHolds`.
 
 **Sprint 4 — showtimes + conflict rules**
 - `ShowtimeService` (ValidateNewShowtime, BlocksOverlap, D10 25-min break) and
@@ -57,8 +70,11 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 | GET | `/movies`, `/movies/{id}` | anonymous |
 | GET | `/movies/tmdb/search?query=` | Admin |
 | POST/PUT/DELETE | `/movies`, `/movies/{id}` | Admin |
-| GET | `/showtimes`, `/showtimes/{id}` | anonymous |
+| GET | `/showtimes`, `/showtimes/{id}`, `/showtimes/{id}/seats` | anonymous |
 | POST/DELETE | `/showtimes`, `/showtimes/{id}` | Admin |
+| GET | `/movies?date=YYYY-MM-DD` | anonymous |
+| GET/POST | `/reservations` | authenticated user (admin: view only) |
+| GET/DELETE | `/reservations/{id}` | owner or Admin |
 | GET | `/health` | anonymous |
 | GET | `/tmdb/movies/{id}` | anonymous (dev/debug only) |
 
@@ -85,6 +101,17 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 - non-admin creating showtime → 403.
 - `GET /showtimes?hallId=`, `?date=` filters work; delete without reservations → 204, then GET → 404.
 
+**Sprint 5**
+- filtered unique index exists in LocalDB (`sys.indexes`, `is_unique=1`, `has_filter=1`).
+- 2-seat booking → 201 `Pending`, `expiresAt` ≈ +10 min, `totalPrice` = locked showtime price.
+- double-book → 409 with `takenSeatIds` + `takenSeats`; `BookingAttempts(already_taken)` row stored.
+- simultaneous requests for one seat → one 201 and one 409.
+- ticket GET: owner 200, other user 404, admin 200; admin `POST /reservations` → 403 (U12).
+- duplicate seat IDs / seat from another hall → 400.
+- cancel → 204, seats released, second cancel → 400; forced expiry → `Expired` (3) +
+  `ReleasedAt` set, seat re-bookable → 201.
+- `dotnet build` → 0 warnings, 0 errors.
+
 ## Decisions captured during implementation
 
 - Stack: .NET 10 + SQL Server (EF Core, LocalDB for dev).
@@ -92,6 +119,10 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 - TMDB API key lives in the `Tmdb__ApiKey` environment variable, never in the repo.
 - Notifications: outbox table + SMTP (Sprint 7).
 - Availability windows are mandatory on movie create/edit (C17).
+- D13: DB-level uniqueness via denormalised `ShowtimeId` + nullable `ReleasedAt` on
+  `ReservationSeat`, filtered index `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL`.
+  SQL Server filtered indexes cannot join to `Reservation.Status`; the release mark
+  encodes the active states of D12 without changing A2/A3.
 
 ## Known issues / open items
 
@@ -102,21 +133,21 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
    planned with Sprint 7 cancellation work.
 3. Deferred by decision: U4 money rounding (design), U8 refund/dispute edge cases and
    U10 payment gateway (implementation).
-4. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprint 3 was verified by the smoke
-   test above, not by a written scenario list.
+4. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–5 were verified by the
+   smoke tests above, not by a written scenario list.
 5. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City` (and `Maadi Mall`),
    halls `Hall 1` (5×4) and `Hall 2` (8,10,8), movies `Fight Club` (+ soft-deleted
    `Fight Club (Director Cut)`), genre `IMAX Only`, showtimes for Fight Club on 2026-11-30,
-   plus throwaway `user#####` accounts. Delete or reuse as you like.
+   Pending/Expired/Cancelled test reservations and `BookingAttempts` rows, plus throwaway
+   `user#####` accounts. Delete or reuse as you like.
 6. The TMDB key was pasted in chat once — rotate it at themoviedb.org if that transcript is shared.
 
 ## Next
 
-**Sprint 5 — reservation flow (C8, C9, C12, A1, A2, A3, A4, D12, U2, C26, D6)**
-- User fetches movies + showtimes per date (C8); seat availability per showtime (C9, C12).
-- User selects seats, creates all-or-nothing reservation with 10-min Pending hold
-  (A1, A4, C25, D12); DB-level no-double-booking (A2/A3 — conditional unique index).
-- Double-book → HTTP 409 listing taken seats (U2); expiry → seats released (C26, D6).
-- `ReservationController`: `ListMyReservations` (C34), `CreateReservation`, `CancelReservation` (C31, D7).
-- `PendingExpiryWorker` background job.
-- Out of scope: payment (Sprint 6), admin cancel (Sprint 7), notifications (Sprint 7), reports (Sprint 8).
+**Sprint 6 — payment + status transitions (C25, C26, U3, U10)**
+- Offline payment receipt (phase 1) recorded; mark-received → `Confirmed` (U3);
+  timeout stays handled by `PendingExpiryWorker` → `Expired` (C26).
+- `PaymentController`, `PaymentService`, `Payment` entity fields + migration.
+- Revenue derivable from locked ticket prices of confirmed reservations (D11).
+- Out of scope: admin cancellation/refunds (Sprint 7), phase-2 gateway (U10),
+  dispute handling (U8), reports (Sprint 8).
