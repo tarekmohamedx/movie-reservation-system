@@ -1,4 +1,4 @@
-# Review Questions — Sprints 3–10 (Movie Reservation System)
+# Review Questions — Sprints 3–11 (Movie Reservation System)
 
 Saved for later practice. Each sprint's questions were added after that sprint.
 Each question is a scenario. Answers are at the bottom — cover them up first.
@@ -168,6 +168,22 @@ reservations. What happens if a user tries to cancel 25 minutes before showtime?
 
 ---
 
+## Sprint 11 — extra questions (admin UI)
+
+**Q31. Admin routing (Sprint 11)**
+How does the frontend ensure only admins can reach `/admin/*` routes, and what
+happens to a non-admin who tries?
+
+**Q32. Reports (C35, D11, Sprint 11)**
+Which three reports are shown on the admin Reports page, and what does the revenue
+report exclude?
+
+**Q33. Showtime cancel (C32, Sprint 11)**
+On the admin Showtimes page, what happens when you click "Cancel" on an active
+showtime, and how is the cancelled state shown in the table?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -292,3 +308,17 @@ re-pick.
 
 **Q30.** The API returns **400** "Cancellation is only allowed until 30 minutes before
 showtime." (D7) and the reservation is unchanged; the UI surfaces the error message.
+
+**Q31.** `ProtectedRoute adminOnly` checks `isAdmin` from AuthContext (role === 'Admin');
+a non-admin is redirected to `/`. The `/admin/*` route renders `AdminLayout` with
+nested routes for dashboard, genres, cinemas, halls, movies, showtimes, reservations,
+reports.
+
+**Q32.** Capacity (reserved/available per showtime), Revenue (D11 sum of locked prices
+of Confirmed reservations, grouped by currency/showtime), and Failed booking attempts
+(U13, all `BookingFailureReason` values). Revenue excludes Cancelled, Expired and
+ShowtimeCancelled reservations.
+
+**Q33.** It calls `POST /showtimes/{id}/cancel`, which soft-cancels the showtime and
+marks affected reservations `ShowtimeCancelled`. The table shows a "Cancelled" badge
+and hides the Cancel button for that row (Delete remains).

@@ -210,3 +210,32 @@ body {
 
 .muted { color: var(--color-steel); font-size: 14px; }
 .error-text { color: var(--color-error); font-size: 14px; }
+
+/* Admin shell */
+.admin-shell { display: flex; min-height: 100vh; }
+.admin-sidebar {
+  width: 220px; background: var(--color-surface); border-right: 1px solid var(--color-hairline);
+  padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md);
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+}
+.admin-brand { font-size: 18px; font-weight: 600; letter-spacing: -0.5px; }
+.admin-nav { display: flex; flex-direction: column; gap: 2px; }
+.admin-nav-item {
+  padding: var(--space-xs) var(--space-md); border-radius: var(--radius-sm);
+  color: var(--color-charcoal); text-decoration: none; font-size: 14px; font-weight: 500;
+}
+.admin-nav-item:hover { background: var(--color-surface-soft); color: var(--color-ink); }
+.admin-nav-item.active { background: var(--color-canvas); color: var(--color-ink); font-weight: 600; }
+.admin-sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-sm); }
+.admin-main { flex: 1; padding: var(--space-xl); max-width: 1200px; }
+
+/* Admin tables */
+.admin-table { width: 100%; border-collapse: collapse; background: var(--color-canvas); border: 1px solid var(--color-hairline); border-radius: var(--radius-md); overflow: hidden; }
+.admin-table th { background: var(--color-surface); color: var(--color-steel); font-size: 13px; font-weight: 600; padding: var(--space-sm) var(--space-md); text-align: left; border-bottom: 1px solid var(--color-hairline); }
+.admin-table td { padding: var(--space-md); font-size: 14px; border-bottom: 1px solid var(--color-hairline-soft); vertical-align: top; }
+.admin-table tr:last-child td { border-bottom: none; }
+.admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-md); align-items: end; margin-bottom: var(--space-lg); }
+.admin-form .field { margin: 0; }
+.admin-section { margin-bottom: var(--space-section); }
+.admin-section h2 { font-size: 20px; font-weight: 600; margin: 0 0 var(--space-md); }
+.admin-actions { display: flex; gap: var(--space-xs); }

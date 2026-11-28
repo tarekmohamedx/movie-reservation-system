@@ -293,13 +293,24 @@ DTO); moved the sort to the source query.
 
 #### Sprint 11 — Admin flows + reports UI — 4h
 
+**Status: done (2026-11-28).** AdminLayout (sidebar nav) + pages: Dashboard, Genres,
+Cinemas, Halls, Movies (with TMDB search), Showtimes, Reservations (all users, status
+filter), Reports (capacity, revenue, failed attempts). Admin-only routes guarded by
+ProtectedRoute. Verified against the API: genres 3, cinemas 2, showtimes 4,
+reservations 34, reports populated; non-admin → 403. `npm run build` 104 modules, 0 errors.
+
 - **Goal:** Admin dashboard covering management and reporting.
 - **Files/modules:**
-  - `frontend/src/pages/admin/` (movies, genres, cinemas, halls, showtimes, reservations, reports)
-  - capacity/revenue/failed-attempts report views
+  - `frontend/src/components/AdminLayout.tsx`
+  - `frontend/src/pages/admin/{AdminDashboard,AdminGenres,AdminCinemas,AdminHalls,AdminMovies,AdminShowtimes,AdminReservations,AdminReports}.tsx`
+  - `frontend/src/api/admin.ts`
+  - `frontend/src/index.css` (admin shell, tables, forms)
 - **Definition of Done:** an admin can CRUD movies/genres/cinemas/halls/showtimes,
   cancel a showtime, view all reservations, and view all three reports; non-admin
   users cannot reach admin routes.
+- **Verified:** genres 3, cinemas 2, showtimes 4, reservations 34, capacity 27,
+  revenue 3 items, failed 20; non-admin → 403 on admin endpoints.
+  `npm run build` 104 modules, 0 errors; `dotnet build` 0 warnings, 0 errors.
 - **Out of scope:** CSV export (deferred), ad-hoc querying.
 
 ### Track B — Deferred backend work

@@ -10,9 +10,9 @@ Roadmap source: https://roadmap.sh/projects/movie-reservation-system
 ## Current phase
 
 **Phase 1 complete (Sprints 1–8 committed and verified).** Phase 2 in progress:
-**Sprints 9–10 done** (frontend shell + auth + CORS + movie browsing, seat selection,
-booking, my reservations, cancel; MiniMax design system). Sprint 11 (admin UI) and
-Track B (Sprints 12–13) remain planned.
+**Sprints 9–11 done** (frontend shell + auth + CORS + movie browsing/booking +
+admin UI with MiniMax design system). Track B (Sprints 12–13: deferred backend work)
+remains planned.
 
 ## Rules for AI agents working on this project
 
