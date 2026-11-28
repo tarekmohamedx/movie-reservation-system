@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { getSeats, type SeatInfo } from '../api/showtimes';
 import { createReservation } from '../api/reservations';
+import { PageHeader, StatCard } from '../components/ui';
 
 export function SeatSelectionPage() {
   const { showtimeId } = useParams<{ showtimeId: string }>();
@@ -28,7 +29,6 @@ export function SeatSelectionPage() {
       })
       .catch((e) => setError(e?.response?.data?.error ?? 'Failed to load seats.'))
       .finally(() => setLoading(false));
-    // price/currency are passed via router state from the movie list.
   }, [showtimeId]);
 
   const toggle = (seat: SeatInfo) => {
@@ -53,7 +53,6 @@ export function SeatSelectionPage() {
       if (err?.response?.status === 409) {
         const taken = err.response?.data?.takenSeats?.join(', ');
         setError(`Some seats were taken: ${taken ?? 'unknown'}. Please reselect.`);
-        // refresh seats
         const d = await getSeats(showtimeId);
         setSeats(d.seats);
         setAvailable(d.available);
@@ -66,40 +65,56 @@ export function SeatSelectionPage() {
     }
   };
 
-  // seat grid columns: derive from label? We just render a flat grid with a sensible column count.
-  // The API doesn't return row layout; use 8 columns as a reasonable default.
-  const cols = 8;
-
   if (loading) return <div className="loading">Loading seats…</div>;
   if (error && seats.length === 0) return <div className="page"><p className="error-text">{error}</p></div>;
 
   const selectedPrice = price !== null ? price * selected.size : null;
+  const taken = capacity - available;
 
   return (
     <div className="page">
-      <h1>Select seats</h1>
-      <p className="muted">
-        Capacity {capacity} · Available {available} · Selected {selected.size}
-        {selectedPrice !== null && ` · Total ${selectedPrice} ${currency}`}
-      </p>
+      <PageHeader
+        eyebrow="Checkout"
+        title="Select seats"
+        subtitle="Choose the seats you want, then confirm your hold. Payment comes next."
+      />
 
-      <div className="seat-grid" style={{ gridTemplateColumns: `repeat(${cols}, 36px)` }}>
-        {seats.map((s) => (
-          <button
-            key={s.seatId}
-            className={`seat${selected.has(s.seatId) ? ' selected' : ''}${!s.isAvailable ? ' taken' : ''}`}
-            disabled={!s.isAvailable}
-            onClick={() => toggle(s)}
-            title={s.label}
-          >
-            {s.label}
-          </button>
-        ))}
+      <div className="stat-row">
+        <StatCard label="Capacity" value={capacity} />
+        <StatCard label="Available" value={available} />
+        <StatCard label="Selected" value={selected.size} />
+        <StatCard
+          label="Total"
+          value={selectedPrice !== null ? `${selectedPrice} ${currency}` : '—'}
+          hint={selectedPrice === null ? 'Price shown on the movie page' : undefined}
+        />
       </div>
 
-      {error && <p className="error-text">{error}</p>}
+      <div className="card">
+        <div className="seat-grid" style={{ gridTemplateColumns: `repeat(8, 36px)` }}>
+          {seats.map((s) => (
+            <button
+              key={s.seatId}
+              className={`seat${selected.has(s.seatId) ? ' selected' : ''}${!s.isAvailable ? ' taken' : ''}`}
+              disabled={!s.isAvailable}
+              onClick={() => toggle(s)}
+              title={s.label}
+              aria-label={`Seat ${s.label}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <div className="seat-legend">
+          <span><i className="legend-swatch" /> Available</span>
+          <span><i className="legend-swatch selected" /> Selected</span>
+          <span><i className="legend-swatch taken" /> Taken ({taken})</span>
+        </div>
+      </div>
 
-      <div style={{ display: 'flex', gap: 'var(--space-md)', marginTop: 'var(--space-lg)' }}>
+      {error && <p className="error-text" style={{ marginTop: 'var(--space-lg)' }}>{error}</p>}
+
+      <div className="form-actions" style={{ marginTop: 'var(--space-xl)' }}>
         <button className="btn btn-primary" onClick={handleBook} disabled={selected.size === 0 || submitting}>
           {submitting ? 'Booking…' : `Book ${selected.size} seat${selected.size === 1 ? '' : 's'}`}
         </button>

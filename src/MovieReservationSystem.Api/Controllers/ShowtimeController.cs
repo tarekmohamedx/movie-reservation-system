@@ -93,6 +93,60 @@ public class ShowtimeController : ControllerBase
         });
     }
 
+    /// <summary>U6/D24: admin seat grid derived from seats + active ReservationSeats; no schema change.</summary>
+    [HttpGet("{id:guid}/seat-map")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SeatMap(Guid id, CancellationToken ct)
+    {
+        var showtime = await _db.Showtimes.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (showtime is null) return NotFound(new { error = "Showtime not found." });
+
+        var seats = await _db.Seats
+            .Where(s => s.HallId == showtime.HallId)
+            .OrderBy(s => s.Row).ThenBy(s => s.Number)
+            .Select(s => new { s.Id, s.Row, s.Number, s.Label })
+            .ToListAsync(ct);
+
+        var active = await _db.ReservationSeats
+            .Where(rs => rs.ShowtimeId == id && rs.ReleasedAt == null)
+            .Select(rs => new
+            {
+                rs.SeatId,
+                rs.ReservationId,
+                Status = rs.Reservation.Status,
+                Username = rs.Reservation.User.Username,
+                rs.Reservation.ExpiresAt
+            })
+            .ToListAsync(ct);
+        var bySeat = new Dictionary<Guid, (Guid ReservationId, string Username, ReservationStatus Status, DateTime? ExpiresAt)>();
+        foreach (var hold in active)
+            bySeat.TryAdd(hold.SeatId, (hold.ReservationId, hold.Username, hold.Status, hold.ExpiresAt));
+
+        var now = DateTime.UtcNow;
+        var rows = seats
+            .GroupBy(s => s.Row)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new SeatMapRow(g.Key, g.Select(s =>
+            {
+                if (!bySeat.TryGetValue(s.Id, out var hold))
+                    return new SeatMapSeat(s.Id, s.Label, s.Number, "Available", null, null);
+
+                var status = hold.Status switch
+                {
+                    ReservationStatus.Confirmed => "Booked",
+                    ReservationStatus.Pending when hold.ExpiresAt > now => "Held",
+                    _ => "Available"
+                };
+                var occupied = status is "Booked" or "Held";
+                return new SeatMapSeat(s.Id, s.Label, s.Number, status,
+                    occupied ? hold.ReservationId : null,
+                    occupied ? hold.Username : null);
+            }).ToList()))
+            .ToList();
+
+        return Ok(new SeatMapResponse(id, showtime.HallId, seats.Count, rows));
+    }
+
     [HttpPost]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create([FromBody] ShowtimeCreateRequest request, CancellationToken ct)

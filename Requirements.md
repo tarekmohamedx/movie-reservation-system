@@ -253,16 +253,22 @@ schedule
 
 ## Outside the initial scope
 
-- Frontend UI (roadmap: "You are required to build backend system").
 - Seat classes/tiers for differentiated pricing (open — room for future, e.g., VIP).
-- Admin seat-map view (per-showtime seat grid) — excluded for initial scope (U6).
+- Frontend UI was outside the original roadmap scope ("You are required to build backend
+  system") but was added in Phase 2 (Sprints 9–13) with human approval.
+- Admin seat-map view was excluded from initial scope (U6); a derived admin occupancy
+  view was added in Sprint 13 (D24) without changing the original scope decision.
 - Notification delivery mechanisms (delivery mechanism unspecified in requirements).
 
 ## Open questions / ambiguities (deferred to design/implementation stages)
 
-1. Refund edge cases and dispute handling when admin cancels a showtime (U8) — implementation stage.
-2. Phase-2 payment gateway decision (U10) — implementation stage.
-3. U1 (booking window boundary — `starts_at > now` vs `>= now`): not decided in this round (recorded answer: strictly future).
-4. U4 (money rounding) — resolved: half-up to 2 decimals (D21).
+1. U8 — full refunds + dispute *recording* are implemented as derived mechanisms (D16,
+   D23). Chargebacks/reversals and external money movement remain open.
+2. U10 — a gateway adapter with a local sandbox provider is implemented as a derived
+   mechanism (D14, D22). The choice of a **real** payment provider remains a human
+   decision and is still open.
+3. U6 — admin seat-map occupancy view implemented as derived mechanism (D24).
+4. U1 (booking window boundary — `starts_at > now` vs `>= now`): not decided in this round (recorded answer: strictly future).
+5. U4 (money rounding) — resolved: half-up to 2 decimals (D21).
 
 Non-essential unresolved details are deferred to design or implementation stages; no AI approvals invented (see Decision Log, Decision 2).

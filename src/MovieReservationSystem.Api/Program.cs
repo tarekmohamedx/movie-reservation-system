@@ -1,13 +1,17 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using MovieReservationSystem.Api.Configuration;
 using MovieReservationSystem.Api.Services;
 using MovieReservationSystem.Api.Jobs;
+using MovieReservationSystem.Core.Services;
 using MovieReservationSystem.Infrastructure;
 using MovieReservationSystem.Infrastructure.External;
 using MovieReservationSystem.Infrastructure.Notifications;
+using MovieReservationSystem.Infrastructure.Payments;
 using MovieReservationSystem.Infrastructure.Persistence;
 using MovieReservationSystem.Infrastructure.Seed;
 
@@ -58,6 +62,10 @@ builder.Services.Configure<TmdbOptions>(builder.Configuration.GetSection("Tmdb")
 builder.Services.AddHttpClient<TmdbClient>();
 builder.Services.AddScoped<SeedAdminService>();
 builder.Services.AddScoped<NotificationOutboxService>();
+builder.Services.Configure<PaymentGatewayOptions>(builder.Configuration.GetSection("PaymentGateway"));
+builder.Services.AddScoped<IPaymentGateway>(sp =>
+    new SandboxPaymentGateway(
+        sp.GetRequiredService<IOptions<PaymentGatewayOptions>>().Value.ForceDeclinePrefix));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<EmailSender>();
 builder.Services.AddHostedService<PendingExpiryWorker>();

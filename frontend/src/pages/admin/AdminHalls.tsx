@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listCinemas, listHalls, createHall, deleteHall } from '../../api/admin';
+import { PageHeader, FormCard, EmptyState } from '../../components/ui';
 
 export function AdminHalls() {
   const [params] = useSearchParams();
@@ -41,38 +42,49 @@ export function AdminHalls() {
 
   return (
     <div className="page">
-      <h1>Halls</h1>
-      <div className="field" style={{ maxWidth: 320, marginBottom: 'var(--space-lg)' }}>
-        <label>Cinema</label>
-        <select className="input" value={selectedCinema} onChange={(e) => setSelectedCinema(e.target.value)}>
-          <option value="">Select a cinema…</option>
-          {cinemas.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+      <PageHeader eyebrow="Locations" title="Halls" subtitle="Seats are generated from the row sizes you provide." />
+
+      <div className="toolbar">
+        <div className="field">
+          <label htmlFor="hall-cinema">Cinema</label>
+          <select id="hall-cinema" className="input" style={{ minWidth: 260 }} value={selectedCinema} onChange={(e) => setSelectedCinema(e.target.value)}>
+            <option value="">Select a cinema…</option>
+            {cinemas.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
       </div>
+
       {selectedCinema && (
-        <>
-          <form className="admin-form" onSubmit={handleCreate}>
-            <div className="field"><label>Name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></div>
-            <div className="field"><label>Row sizes (comma)</label><input className="input" value={rowSizes} onChange={(e) => setRowSizes(e.target.value)} placeholder="8,10,8" /></div>
-            <button className="btn btn-primary" type="submit">Add hall</button>
+        <FormCard title="Add a hall">
+          <form className="form-grid" onSubmit={handleCreate}>
+            <div className="field"><label htmlFor="hall-name">Name</label><input id="hall-name" className="input" value={name} onChange={(e) => setName(e.target.value)} required /></div>
+            <div className="field"><label htmlFor="hall-rows">Row sizes (comma separated)</label><input id="hall-rows" className="input" value={rowSizes} onChange={(e) => setRowSizes(e.target.value)} placeholder="8,10,8" /></div>
+            <div style={{ alignSelf: 'end' }}><button className="btn btn-primary" type="submit">Add hall</button></div>
           </form>
-          {error && <p className="error-text">{error}</p>}
-        </>
+        </FormCard>
       )}
-      {loading ? <div className="loading">Loading…</div> : selectedCinema && (
-        <table className="admin-table">
-          <thead><tr><th>Name</th><th>Row sizes</th><th>Seats</th><th></th></tr></thead>
-          <tbody>
-            {halls.map((h) => (
-              <tr key={h.id}>
-                <td>{h.name}</td>
-                <td>{h.rowSizes}</td>
-                <td>{h.seatCount}</td>
-                <td><button className="btn btn-secondary btn-sm" onClick={() => handleDelete(h.id)}>Delete</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      {error && <p className="error-text">{error}</p>}
+      {loading ? <div className="loading">Loading…</div> : !selectedCinema ? (
+        <EmptyState title="Select a cinema" description="Choose a cinema above to see its halls." />
+      ) : halls.length === 0 ? (
+        <EmptyState title="No halls yet" description="Add a hall for this cinema." />
+      ) : (
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th>Name</th><th>Row sizes</th><th>Seats</th><th></th></tr></thead>
+            <tbody>
+              {halls.map((h) => (
+                <tr key={h.id}>
+                  <td>{h.name}</td>
+                  <td>{h.rowSizes}</td>
+                  <td>{h.seatCount}</td>
+                  <td><button className="btn btn-tertiary btn-sm" onClick={() => handleDelete(h.id)}>Delete</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

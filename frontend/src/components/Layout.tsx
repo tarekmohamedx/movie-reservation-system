@@ -7,9 +7,9 @@ export function Layout() {
   return (
     <div className="app">
       <header className="app-header">
-        <Link to="/" className="brand">Movie Reservation</Link>
+        <Link to="/" className="brand">Movie Reservation<span className="brand-dot">.</span></Link>
         <nav>
-          <Link to="/">Home</Link>
+          <Link to="/">Movies</Link>
           {isAuthenticated && <Link to="/reservations">My Reservations</Link>}
           {isAdmin && <Link to="/admin">Admin</Link>}
           {!isAuthenticated && <Link to="/login">Login</Link>}
@@ -24,6 +24,12 @@ export function Layout() {
       <main className="app-main">
         <Outlet />
       </main>
+      <footer className="app-footer">
+        <div className="footer-inner">
+          <span className="footer-brand">Movie Reservation<span className="brand-dot">.</span></span>
+          <span className="footer-note">Browse · Reserve · Enjoy</span>
+        </div>
+      </footer>
     </div>
   );
 }

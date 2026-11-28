@@ -141,3 +141,27 @@ export async function downloadReportCsv(path: string, params: Record<string, unk
   const { data } = await api.get<string>(path, { params: { ...params, format: 'csv' }, responseType: 'text' });
   return data;
 }
+
+// ---------- Admin seat map (Sprint 13 / U6) ----------
+export interface SeatMapSeat {
+  id: string;
+  label: string;
+  number: number;
+  status: string; // Available | Held | Booked
+  reservationId: string | null;
+  username: string | null;
+}
+export interface SeatMapRow {
+  rowLabel: string;
+  seats: SeatMapSeat[];
+}
+export interface SeatMapResponse {
+  showtimeId: string;
+  hallId: string;
+  capacity: number;
+  rows: SeatMapRow[];
+}
+export async function getSeatMap(showtimeId: string): Promise<SeatMapResponse> {
+  const { data } = await api.get<SeatMapResponse>(`/showtimes/${showtimeId}/seat-map`);
+  return data;
+}

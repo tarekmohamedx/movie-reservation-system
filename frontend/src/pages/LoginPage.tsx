@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
 export function LoginPage() {
@@ -29,20 +29,22 @@ export function LoginPage() {
 
   return (
     <div className="auth-card">
+      <p className="eyebrow">Welcome back</p>
       <h1>Login</h1>
+      <p className="intro">Sign in to book seats and manage your tickets.</p>
       <form onSubmit={handleSubmit}>
-        <label>
-          Username or email
-          <input value={usernameOrEmail} onChange={(e) => setUsernameOrEmail(e.target.value)} required />
-        </label>
-        <label>
-          Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
+        <div className="field">
+          <label htmlFor="login-user">Username or email</label>
+          <input id="login-user" className="input" value={usernameOrEmail} onChange={(e) => setUsernameOrEmail(e.target.value)} required autoComplete="username" />
+        </div>
+        <div className="field">
+          <label htmlFor="login-pass">Password</label>
+          <input id="login-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        </div>
         {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
+        <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      <p>No account? <a href="/signup">Sign up</a></p>
+      <p className="fineprint">No account? <Link to="/signup">Sign up</Link></p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
 export function SignupPage() {
@@ -28,24 +28,26 @@ export function SignupPage() {
 
   return (
     <div className="auth-card">
+      <p className="eyebrow">Get started</p>
       <h1>Sign up</h1>
+      <p className="intro">Create an account to reserve seats in minutes.</p>
       <form onSubmit={handleSubmit}>
-        <label>
-          Username
-          <input value={username} onChange={(e) => setUsername(e.target.value)} required />
-        </label>
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label>
-          Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
-        </label>
+        <div className="field">
+          <label htmlFor="signup-user">Username</label>
+          <input id="signup-user" className="input" value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" />
+        </div>
+        <div className="field">
+          <label htmlFor="signup-email">Email</label>
+          <input id="signup-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </div>
+        <div className="field">
+          <label htmlFor="signup-pass">Password</label>
+          <input id="signup-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+        </div>
         {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={submitting}>{submitting ? 'Creating…' : 'Create account'}</button>
+        <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? 'Creating…' : 'Create account'}</button>
       </form>
-      <p>Already have an account? <a href="/login">Login</a></p>
+      <p className="fineprint">Already have an account? <Link to="/login">Login</Link></p>
     </div>
   );
 }

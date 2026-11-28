@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listMovies, type Movie } from '../../api/movies';
 import { listCinemas, createMovie, deleteMovie, searchTmdb } from '../../api/admin';
+import { PageHeader, FormCard, EmptyState } from '../../components/ui';
 
 export function AdminMovies() {
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -8,7 +9,6 @@ export function AdminMovies() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // create form
   const [title, setTitle] = useState('');
   const [duration, setDuration] = useState('');
   const [description, setDescription] = useState('');
@@ -65,56 +65,58 @@ export function AdminMovies() {
 
   return (
     <div className="page">
-      <h1>Movies</h1>
+      <PageHeader eyebrow="Catalogue" title="Movies" subtitle="Add movies manually or pull details from TMDB." />
 
-      <div className="admin-section">
-        <h2>Find via TMDB</h2>
-        <form className="admin-form" onSubmit={handleTmdbSearch}>
-          <div className="field"><label>Search</label><input className="input" value={tmdbQuery} onChange={(e) => setTmdbQuery(e.target.value)} placeholder="e.g. Fight Club" /></div>
-          <button className="btn btn-secondary" type="submit">Search TMDB</button>
+      <FormCard title="Find via TMDB">
+        <form className="form-grid" onSubmit={handleTmdbSearch}>
+          <div className="field"><label htmlFor="tmdb-q">Search</label><input id="tmdb-q" className="input" value={tmdbQuery} onChange={(e) => setTmdbQuery(e.target.value)} placeholder="e.g. Fight Club" /></div>
+          <div style={{ alignSelf: 'end' }}><button className="btn btn-secondary" type="submit">Search TMDB</button></div>
         </form>
         {tmdbResults.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-xs)', marginBottom: 'var(--space-md)' }}>
+          <div className="admin-actions" style={{ marginTop: 'var(--space-md)' }}>
             {tmdbResults.map((r) => (
               <button key={r.tmdbId} className="btn btn-tertiary btn-sm" onClick={() => applyTmdb(r)}>{r.title}</button>
             ))}
           </div>
         )}
-      </div>
+      </FormCard>
 
-      <div className="admin-section">
-        <h2>Add movie</h2>
-        <form className="admin-form" onSubmit={handleCreate}>
-          <div className="field"><label>Title</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required /></div>
-          <div className="field"><label>Duration (min)</label><input className="input" type="number" value={duration} onChange={(e) => setDuration(e.target.value)} required /></div>
-          <div className="field"><label>Poster URL</label><input className="input" value={posterUrl} onChange={(e) => setPosterUrl(e.target.value)} /></div>
-          <div className="field"><label>Cinema</label>
-            <select className="input" value={cinemaId} onChange={(e) => setCinemaId(e.target.value)} required>
+      <FormCard title="Add a movie">
+        <form className="form-grid" onSubmit={handleCreate}>
+          <div className="field"><label htmlFor="movie-title">Title</label><input id="movie-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} required /></div>
+          <div className="field"><label htmlFor="movie-duration">Duration (min)</label><input id="movie-duration" className="input" type="number" value={duration} onChange={(e) => setDuration(e.target.value)} required /></div>
+          <div className="field"><label htmlFor="movie-poster">Poster URL</label><input id="movie-poster" className="input" value={posterUrl} onChange={(e) => setPosterUrl(e.target.value)} /></div>
+          <div className="field"><label htmlFor="movie-cinema">Cinema</label>
+            <select id="movie-cinema" className="input" value={cinemaId} onChange={(e) => setCinemaId(e.target.value)} required>
               {cinemas.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <div className="field"><label>Available from</label><input className="input" type="datetime-local" value={availFrom} onChange={(e) => setAvailFrom(e.target.value)} required /></div>
-          <div className="field"><label>Available until</label><input className="input" type="datetime-local" value={availUntil} onChange={(e) => setAvailUntil(e.target.value)} required /></div>
-          <div className="field" style={{ gridColumn: '1 / -1' }}><label>Description</label><textarea className="input" style={{ height: 80 }} value={description} onChange={(e) => setDescription(e.target.value)} /></div>
-          <button className="btn btn-primary" type="submit">Create movie</button>
+          <div className="field"><label htmlFor="movie-from">Available from</label><input id="movie-from" className="input" type="datetime-local" value={availFrom} onChange={(e) => setAvailFrom(e.target.value)} required /></div>
+          <div className="field"><label htmlFor="movie-until">Available until</label><input id="movie-until" className="input" type="datetime-local" value={availUntil} onChange={(e) => setAvailUntil(e.target.value)} required /></div>
+          <div className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor="movie-desc">Description</label><textarea id="movie-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></div>
+          <div style={{ alignSelf: 'end' }}><button className="btn btn-primary" type="submit">Create movie</button></div>
         </form>
-        {error && <p className="error-text">{error}</p>}
-      </div>
+      </FormCard>
 
-      {loading ? <div className="loading">Loading…</div> : (
-        <table className="admin-table">
-          <thead><tr><th>Title</th><th>Duration</th><th>Genres</th><th></th></tr></thead>
-          <tbody>
-            {movies.map((m) => (
-              <tr key={m.id}>
-                <td>{m.title}</td>
-                <td>{m.durationMinutes} min</td>
-                <td>{m.genres.join(', ') || '—'}</td>
-                <td><button className="btn btn-secondary btn-sm" onClick={() => handleDelete(m.id)}>Delete</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {error && <p className="error-text">{error}</p>}
+      {loading ? <div className="loading">Loading…</div> : movies.length === 0 ? (
+        <EmptyState title="No movies yet" description="Add a movie above." />
+      ) : (
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th>Title</th><th>Duration</th><th>Genres</th><th></th></tr></thead>
+            <tbody>
+              {movies.map((m) => (
+                <tr key={m.id}>
+                  <td>{m.title}</td>
+                  <td>{m.durationMinutes} min</td>
+                  <td>{m.genres.join(', ') || '—'}</td>
+                  <td><button className="btn btn-tertiary btn-sm" onClick={() => handleDelete(m.id)}>Delete</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

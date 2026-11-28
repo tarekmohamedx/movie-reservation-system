@@ -5,6 +5,8 @@ public static class PaymentService
 {
     public const string Received = "Received";
     public const string Failed = "Failed";
+    public const string DisputeOpened = "Opened";
+    public const string DisputeResolved = "Resolved";
 
     public static (bool Ok, string? Error) ValidateReceipt(string? receiptNumber, decimal amount)
     {

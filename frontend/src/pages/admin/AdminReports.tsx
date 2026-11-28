@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { reportCapacity, reportRevenue, reportFailedAttempts, downloadReportCsv, type CapacityItem, type RevenueReport, type FailedAttempt } from '../../api/admin';
+import { PageHeader, FormCard, SectionHeader, EmptyState } from '../../components/ui';
 
 export function AdminReports() {
   const [from, setFrom] = useState('');
@@ -39,89 +40,92 @@ export function AdminReports() {
 
   return (
     <div className="page">
-      <h1>Reports</h1>
-      <div className="date-row">
-        <label>From</label>
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <label>To</label>
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        <button className="btn btn-primary btn-sm" onClick={load}>Apply</button>
-        <button className="btn btn-tertiary btn-sm" onClick={() => { setFrom(''); setTo(''); }}>Clear</button>
-      </div>
+      <PageHeader eyebrow="Insights" title="Reports" subtitle="Capacity, confirmed revenue and failed booking attempts." />
+
+      <FormCard title="Date range">
+        <form className="form-grid" onSubmit={(e) => { e.preventDefault(); load(); }}>
+          <div className="field"><label htmlFor="rep-from">From</label><input id="rep-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="field"><label htmlFor="rep-to">To</label><input id="rep-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          <div className="form-actions" style={{ margin: 0 }}>
+            <button className="btn btn-primary" type="submit">Apply</button>
+            <button className="btn btn-tertiary" type="button" onClick={() => { setFrom(''); setTo(''); }}>Clear</button>
+          </div>
+        </form>
+      </FormCard>
+
       {error && <p className="error-text">{error}</p>}
       {loading ? <div className="loading">Loading…</div> : (
         <>
-          <div className="admin-section">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2>Capacity (per showtime)</h2>
-              <button className="btn btn-secondary btn-sm" onClick={() => download('/reports/capacity', 'capacity.csv')}>Download CSV</button>
+          <SectionHeader
+            title="Capacity (per showtime)"
+            action={<button className="btn btn-secondary btn-sm" onClick={() => download('/reports/capacity', 'capacity.csv')}>Download CSV</button>}
+          />
+          {cap.length === 0 ? <EmptyState title="No showtimes" /> : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th>Movie</th><th>Cinema / Hall</th><th>Start</th><th>Capacity</th><th>Reserved</th><th>Available</th></tr></thead>
+                <tbody>
+                  {cap.map((c) => (
+                    <tr key={c.showtimeId}>
+                      <td>{c.movieTitle}</td>
+                      <td>{c.cinemaName} · {c.hallName}</td>
+                      <td>{new Date(c.startTime).toLocaleString()}</td>
+                      <td>{c.capacity}</td><td>{c.reserved}</td><td>{c.available}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <table className="admin-table">
-              <thead><tr><th>Movie</th><th>Cinema / Hall</th><th>Start</th><th>Capacity</th><th>Reserved</th><th>Available</th></tr></thead>
-              <tbody>
-                {cap.map((c) => (
-                  <tr key={c.showtimeId}>
-                    <td>{c.movieTitle}</td>
-                    <td>{c.cinemaName} · {c.hallName}</td>
-                    <td>{new Date(c.startTime).toLocaleString()}</td>
-                    <td>{c.capacity}</td>
-                    <td>{c.reserved}</td>
-                    <td>{c.available}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {cap.length === 0 && <div className="empty"><h2>No showtimes</h2></div>}
-          </div>
+          )}
 
-          <div className="admin-section">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2>Revenue (D11)</h2>
-              <button className="btn btn-secondary btn-sm" onClick={() => download('/reports/revenue', 'revenue.csv')}>Download CSV</button>
-            </div>
-            {rev && (
-              <>
-                <p className="muted">Totals: {rev.totals.map((t) => `${t.amount} ${t.currency}`).join(', ') || '0'}</p>
-                <table className="admin-table">
-                  <thead><tr><th>Movie</th><th>Cinema / Hall</th><th>Start</th><th>Seats</th><th>Revenue</th></tr></thead>
-                  <tbody>
-                    {rev.items.map((r) => (
-                      <tr key={r.showtimeId}>
-                        <td>{r.movieTitle}</td>
-                        <td>{r.cinemaName} · {r.hallName}</td>
-                        <td>{new Date(r.startTime).toLocaleString()}</td>
-                        <td>{r.confirmedSeats}</td>
-                        <td>{r.revenue} {r.currency}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {rev.items.length === 0 && <div className="empty"><h2>No confirmed revenue</h2></div>}
-              </>
-            )}
-          </div>
+          <SectionHeader
+            title="Revenue"
+            hint="Confirmed tickets only (D11)"
+            action={<button className="btn btn-secondary btn-sm" onClick={() => download('/reports/revenue', 'revenue.csv')}>Download CSV</button>}
+          />
+          {rev && (
+            <>
+              <p className="muted" style={{ marginTop: 0 }}>Totals: {rev.totals.map((t) => `${t.amount} ${t.currency}`).join(', ') || '0'}</p>
+              {rev.items.length === 0 ? <EmptyState title="No confirmed revenue" /> : (
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead><tr><th>Movie</th><th>Cinema / Hall</th><th>Start</th><th>Seats</th><th>Revenue</th></tr></thead>
+                    <tbody>
+                      {rev.items.map((r) => (
+                        <tr key={r.showtimeId}>
+                          <td>{r.movieTitle}</td>
+                          <td>{r.cinemaName} · {r.hallName}</td>
+                          <td>{new Date(r.startTime).toLocaleString()}</td>
+                          <td>{r.confirmedSeats}</td><td>{r.revenue} {r.currency}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
 
-          <div className="admin-section">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2>Failed booking attempts (U13)</h2>
-              <button className="btn btn-secondary btn-sm" onClick={() => download('/reports/failed-booking-attempts', 'failed-attempts.csv')}>Download CSV</button>
+          <SectionHeader
+            title="Failed booking attempts"
+            hint="Including already-taken seats (U13)"
+            action={<button className="btn btn-secondary btn-sm" onClick={() => download('/reports/failed-booking-attempts', 'failed-attempts.csv')}>Download CSV</button>}
+          />
+          {attempts.length === 0 ? <EmptyState title="No failed attempts" /> : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th>User</th><th>Movie</th><th>Reason</th><th>Seats</th><th>When</th></tr></thead>
+                <tbody>
+                  {attempts.map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.username}</td><td>{a.movieTitle}</td><td>{a.reason}</td>
+                      <td>{a.seatLabels}</td><td>{new Date(a.attemptedAt).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <table className="admin-table">
-              <thead><tr><th>User</th><th>Movie</th><th>Reason</th><th>Seats</th><th>When</th></tr></thead>
-              <tbody>
-                {attempts.map((a) => (
-                  <tr key={a.id}>
-                    <td>{a.username}</td>
-                    <td>{a.movieTitle}</td>
-                    <td>{a.reason}</td>
-                    <td>{a.seatLabels}</td>
-                    <td>{new Date(a.attemptedAt).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {attempts.length === 0 && <div className="empty"><h2>No failed attempts</h2></div>}
-          </div>
+          )}
         </>
       )}
     </div>

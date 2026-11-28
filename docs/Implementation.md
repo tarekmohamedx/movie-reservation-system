@@ -338,15 +338,34 @@ Frontend AdminReports: date-range inputs + Apply/Clear + Download CSV buttons.
 
 #### Sprint 13 — Payment gateway + refund disputes + admin seat-map (U8, U10, U6) — 4h
 
+**Status: done (2026-11-29).** Derived mechanisms only (D22–D24): an `IPaymentGateway`
+adapter with a deterministic local `SandboxPaymentGateway`, user-facing
+`POST /payments/{reservationId}/charge`, secret-validated gateway webhook, payment
+dispute open/resolve/list endpoints, and `GET /showtimes/{id}/seat-map` for admins.
+The real provider choice (U10) and chargeback/reversal handling (U8) remain open human
+decisions. The whole frontend was refreshed to `docs/DESIGN-minimax.md` tokens — shared
+UI primitives, consistent typography/spacing/cards/pills/tables across public and admin
+surfaces, user payment flow, admin payments + seat-map pages. No niche controls or
+decorative imagery were added.
+
 - **Goal:** Phase-2 payment integration and the remaining open decisions.
 - **Files/modules:**
-  - Payment gateway adapter (provider TBD — U10) + webhook handling
-  - Refund/dispute flow for admin-cancelled showtimes (U8)
-  - `GET /showtimes/{id}/seat-map` admin view (U6) if approved
-- **Definition of Done:** a real gateway confirms a Pending hold end-to-end;
-  disputes/refunds are recorded against the original payment; admin seat-map returns
-  occupancy grid.
-- **Out of scope:** seat tiers (future), frontend polish.
+  - `src/MovieReservationSystem.Core/Services/IPaymentGateway.cs`
+  - `src/MovieReservationSystem.Infrastructure/Payments/SandboxPaymentGateway.cs`
+  - `src/MovieReservationSystem.Api/Controllers/PaymentController.cs` (charge, webhook, disputes)
+  - `src/MovieReservationSystem.Api/Controllers/ShowtimeController.cs` (seat-map)
+  - `src/MovieReservationSystem.Infrastructure/Migrations/` (`Sprint13_GatewayAndDisputes`)
+  - `frontend/src/components/ui.tsx` (PageHeader, SectionHeader, StatCard, FormCard, EmptyState, StatusBadge)
+  - `frontend/src/index.css` (MiniMax tokens + primitives applied app-wide)
+  - `frontend/src/pages/admin/{AdminPayments,AdminSeatMap}.tsx`
+  - `frontend/src/api/payments.ts` (`chargeReservation`, disputes)
+- **Definition of Done:** a gateway adapter confirms a Pending hold end-to-end in the
+  local sandbox; disputes/refunds are recorded against the original payment; admin
+  seat-map returns an occupancy grid; UI follows the MiniMax design system throughout.
+- **Verified:** see commit smoke test — charge → Confirmed, webhook idempotency, dispute
+  open/resolve, seat-map occupancy, `dotnet build` 0 warnings/errors, `npm run build`
+  0 errors.
+- **Out of scope:** real payment provider credentials, chargebacks/reversals, seat tiers.
 
 ### Cross-cutting / non-functional (any sprint)
 

@@ -14,6 +14,8 @@ import { AdminHalls } from './pages/admin/AdminHalls';
 import { AdminMovies } from './pages/admin/AdminMovies';
 import { AdminShowtimes } from './pages/admin/AdminShowtimes';
 import { AdminReservations } from './pages/admin/AdminReservations';
+import { AdminPayments } from './pages/admin/AdminPayments';
+import { AdminSeatMap } from './pages/admin/AdminSeatMap';
 import { AdminReports } from './pages/admin/AdminReports';
 
 export default function App() {
@@ -49,6 +51,8 @@ export default function App() {
             <Route path="movies" element={<AdminMovies />} />
             <Route path="showtimes" element={<AdminShowtimes />} />
             <Route path="reservations" element={<AdminReservations />} />
+            <Route path="payments" element={<AdminPayments />} />
+            <Route path="showtimes/:showtimeId/seat-map" element={<AdminSeatMap />} />
             <Route path="reports" element={<AdminReports />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

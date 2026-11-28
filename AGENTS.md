@@ -9,10 +9,11 @@ Roadmap source: https://roadmap.sh/projects/movie-reservation-system
 
 ## Current phase
 
-**Phase 1 complete (Sprints 1–8 committed and verified).** Phase 2 in progress:
-**Sprints 9–12 done** (frontend shell + auth + CORS + movie browsing/booking +
-admin UI + CSV export/date filters; U4 resolved). Sprint 13 (U10 gateway, U8 disputes,
-U6 seat-map) remains planned.
+**All 13 sprints complete and committed.** Phase 1 backend (Sprints 1–8) and Phase 2
+(Sprints 9–13: frontend shell/auth/CORS, movie browsing/booking, admin UI, CSV/date
+filters, MiniMax design refresh, gateway adapter + sandbox charge/webhook, dispute
+recording, admin seat-map). A1–A4, C1–C37, U1–U14 unchanged; U10 real provider and
+U8 reversals remain open human decisions.
 
 ## Rules for AI agents working on this project
 

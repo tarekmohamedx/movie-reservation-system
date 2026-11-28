@@ -81,6 +81,9 @@ remaining small open details. Human-approved decisions (A1–A4) and confirmed r
 | D19 | C36 notifications use an outbox + SMTP: `NotificationOutboxService` enqueues recipient/subject/body + JSON context in the causing transaction; `NotificationDeliveryWorker` drains via `EmailSender`, marking rows Sent/Failed with attempt counts. No SMTP host is configured in dev, so rows stay `Pending` for inspection. | Derived (implementation, 2026-11-28) | Outbox pattern keeps notification writes atomic with the business change while delivery happens asynchronously. An unconfigured SMTP host distinguishes "not attempted" from a delivery failure. | Notifications |
 | D20 | Sprint 8 reporting aggregates from existing tables without new schema: capacity = hall seat count minus active (ReleasedAt IS NULL) holds; revenue = sum of `PriceLocked` of seats on Confirmed reservations (D11), grouped by currency and showtime; failed attempts = all `BookingAttempt` rows (U13) with reason labels. Admin reservations view reuses `ReservationResponse` shape plus owner identity. | Derived (implementation, 2026-11-28) | C11/C35/D11/U13 require reporting over data already captured in Sprints 5–7; no new entities or migrations are needed. Admin-only endpoints (C2); non-admin → 403. | Reporting |
 | D21 | U4 money rounding (Sprint 12): all money is stored as `decimal(18,2)` and rounded half-up to 2 decimal places on entry (admin price) and at lock time (`PriceLocked`). Currency is a 3-letter code stored per showtime (U14). No fractional units below 2 decimals are persisted; revenue sums already-rounded locked prices (D11). | Derived (implementation, 2026-11-29) | U4 was the last open money detail; 2-decimal storage (decimal(18,2)) plus half-up rounding keeps sums exact and avoids floating-point drift. Currency stays per showtime (U14). | Money, Reporting |
+| D22 | U10 Sprint 13 gateway adapter: `IPaymentGateway` + `SandboxPaymentGateway`, user `POST /payments/{reservationId}/charge`, `POST /payments/gateway/webhook` with shared secret; a real provider remains a human decision (U10 open detail unchanged). Phase-1 offline `/receive`/`/fail` retained. | Derived (implementation, 2026-11-29) | A deterministic local adapter exercises the charge/webhook flow without resolving the open real-provider choice; conditional status updates keep the expiry worker from overwriting a charge. | Payment, Gateway |
+| D23 | U8 Sprint 13 disputes: dispute state is recorded on the original `Payment` (Opened/Resolved, reason, timestamps); a full refund still uses D16 fields with no external money movement; reversals remain open. | Derived (implementation, 2026-11-29) | Disputes extend the existing payment record rather than adding a second money ledger; the adapter refund call is recorded while the offline refund stays a status change. | Refunds, Payment |
+| D24 | U6 Sprint 13 admin seat-map: `GET /showtimes/{id}/seat-map` derives occupancy from Seats + active ReservationSeats + Reservation status (Available/Held/Booked); no schema change. | Derived (implementation, 2026-11-29) | U6 can be satisfied from D13's active-hold rows and C30 statuses; an admin-only derived view avoids new tables or duplicated occupancy state. | Seat reservation, Admin flows |
 
 ## Resolved decisions — human answers recorded
 
@@ -116,7 +119,7 @@ Non-essential unresolved details are deferred to design or implementation stages
   Reservation ID of the purchased set (human answer, point 4, Q14).
 - C26/C30 aligned: `Expired` only; `Released` status removed per user decision.
 - PDF §24 vs U13 (recorded override, noted earlier): U13 recorded decision stands — already_taken metric included.
-- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D21 after applying approved decisions.
+- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D24 after applying approved decisions.
 - Sprint 7 reconciliation (D17/D18): U5 blocks edits/deletes with active bookings, while
   C21/C33 require duration changes to auto-shift showtimes and keep reservations valid;
   the duration change is the one sanctioned exception, guarded by C17 availability (D17).
@@ -125,5 +128,6 @@ Non-essential unresolved details are deferred to design or implementation stages
 
 - Sprints 1–8 complete and verified by LocalDB smoke tests; `dotnet build` → 0 warnings,
   0 errors. Latest migration: `Sprint7_Cancellations_Notifications` (no new migration in Sprint 8).
-- D13–D19 are derived implementation mechanisms, not new human-approved business rules;
-  status changes to A1–A4, C1–C37 or human answers U1–U14 require explicit human approval.
+- D13–D19 and D22–D24 are derived implementation mechanisms (Sprint 13 adds the U10
+  gateway adapter, U8 disputes and U6 admin seat-map), not new human-approved business
+  rules; status changes to A1–A4, C1–C37 or human answers U1–U14 require explicit human approval.

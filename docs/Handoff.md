@@ -230,6 +230,9 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 
 ## Next
 
-Backend Phase 1 complete (Sprints 1–8). **Phase 2 Sprints 9–12 done** (frontend shell +
-auth + CORS + movie browsing/booking + admin UI + CSV export/date filters; U4 resolved).
-Sprint 13 (U10 payment gateway, U8 disputes, U6 seat-map) remains.
+Backend Phase 1 complete (Sprints 1–8). **All Sprint 13 work done** (gateway adapter +
+sandbox charge/webhook, dispute open/resolve, admin seat-map) and the **whole frontend
+refreshed to `docs/DESIGN-minimax.md`** with user payment and admin payments/seat-map
+pages. A1–A4, C1–C37 and U1–U14 are unchanged; U10 real-provider choice and U8
+chargeback/reversal handling remain open human decisions. All 13 sprints complete;
+working tree committed.

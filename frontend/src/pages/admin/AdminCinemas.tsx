@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { listCinemas, createCinema, deleteCinema, type Cinema } from '../../api/admin';
 import { Link } from 'react-router-dom';
+import { listCinemas, createCinema, deleteCinema, type Cinema } from '../../api/admin';
+import { PageHeader, FormCard, EmptyState } from '../../components/ui';
 
 export function AdminCinemas() {
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
@@ -30,30 +31,38 @@ export function AdminCinemas() {
 
   return (
     <div className="page">
-      <h1>Cinemas</h1>
-      <form className="admin-form" onSubmit={handleCreate}>
-        <div className="field"><label>Name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></div>
-        <div className="field"><label>Address</label><input className="input" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
-        <button className="btn btn-primary" type="submit">Add cinema</button>
-      </form>
+      <PageHeader eyebrow="Locations" title="Cinemas" subtitle="Each cinema has its own halls and showtimes." />
+
+      <FormCard title="Add a cinema">
+        <form className="form-grid" onSubmit={handleCreate}>
+          <div className="field"><label htmlFor="cinema-name">Name</label><input id="cinema-name" className="input" value={name} onChange={(e) => setName(e.target.value)} required /></div>
+          <div className="field"><label htmlFor="cinema-address">Address</label><input id="cinema-address" className="input" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
+          <div style={{ alignSelf: 'end' }}><button className="btn btn-primary" type="submit">Add cinema</button></div>
+        </form>
+      </FormCard>
+
       {error && <p className="error-text">{error}</p>}
-      {loading ? <div className="loading">Loading…</div> : (
-        <table className="admin-table">
-          <thead><tr><th>Name</th><th>Address</th><th>Halls</th><th></th></tr></thead>
-          <tbody>
-            {cinemas.map((c) => (
-              <tr key={c.id}>
-                <td>{c.name}</td>
-                <td>{c.address}</td>
-                <td>{c.hallCount}</td>
-                <td className="admin-actions">
-                  <Link to={`/admin/halls?cinema=${c.id}`} className="btn btn-tertiary btn-sm">Halls</Link>
-                  <button className="btn btn-secondary btn-sm" onClick={() => handleDelete(c.id)}>Delete</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {loading ? <div className="loading">Loading…</div> : cinemas.length === 0 ? (
+        <EmptyState title="No cinemas yet" description="Add a location to begin." />
+      ) : (
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th>Name</th><th>Address</th><th>Halls</th><th></th></tr></thead>
+            <tbody>
+              {cinemas.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.name}</td>
+                  <td>{c.address}</td>
+                  <td>{c.hallCount}</td>
+                  <td className="admin-actions">
+                    <Link to={`/admin/halls?cinema=${c.id}`} className="btn btn-tertiary btn-sm">Halls</Link>
+                    <button className="btn btn-tertiary btn-sm" onClick={() => handleDelete(c.id)}>Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

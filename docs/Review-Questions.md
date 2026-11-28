@@ -199,6 +199,26 @@ both are omitted?
 
 ---
 
+## Sprint 13 — extra questions (payments, disputes, seat map, design)
+
+**Q37. Gateway adapter (D22, Sprint 13)**
+Which endpoint lets a user pay for a Pending reservation, and which provider runs
+locally? Has U10 been settled?
+
+**Q38. Payment failure (C26, D22)**
+A sandbox charge is declined (idempotency key starts with `fail`). What happens to
+the reservation, the seats and the booking-attempt log?
+
+**Q39. Disputes (D23, Sprint 13)**
+Can a payment be disputed twice, and what does "resolve with refund" actually do?
+Does this move money externally?
+
+**Q40. Design system & seat map (D24, Sprint 13)**
+Which typography scale is used for page titles, and what are the three occupancy
+states in the admin seat map? Are brand colors used on ordinary buttons?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -349,3 +369,27 @@ row per record; the frontend "Download CSV" button triggers a browser download.
 
 **Q36.** Capacity, revenue and failed-booking-attempts all support `from`/`to`. When both
 are omitted, the full (unfiltered) dataset is returned.
+
+**Q37.** `POST /payments/{reservationId}/charge` (owner or admin) calls
+`IPaymentGateway.ChargeAsync`. Locally the derived `SandboxPaymentGateway` runs; it
+always succeeds unless the idempotency key starts with `fail`. U10 is **not** settled —
+choosing a real provider is still a human decision. `POST /payments/gateway/webhook`
+accepts asynchronous gateway events with a shared-secret header (D22).
+
+**Q38.** Payment failure is the C26 failure path: the reservation is conditionally
+moved Pending → **Expired** (no `Released` status), active `ReservationSeat` rows get
+`ReleasedAt` so the seats are bookable again, a `Failed` `Payment` is recorded, and a
+`BookingAttempt(PaymentFailed)` is logged for C35 reporting. A charge on a stale hold
+is rejected with 409 because `ExpiresAt <= now`.
+
+**Q39.** No — a dispute can only be opened once on a received, unrefunded payment
+(409 otherwise). "Resolve with refund" applies the D16 full refund to the **original**
+payment (`IsRefunded`, `RefundedAmount = Amount`, `RefundedAt`, `RefundReason`) and sets
+`DisputeStatus = Resolved`. No external money movement occurs; chargebacks/reversals
+remain open (D23).
+
+**Q40.** Page titles use `{typography.heading-lg}` (40px / 600 / -1px) via `PageHeader`;
+the landing hero uses `{typography.hero-display}` (80px). The admin seat map shows
+**Available**, **Held** (Pending) and **Booked** (Confirmed), derived from existing
+tables with no schema change (D24). Brand colors are confined to identity moments
+(e.g., the `NEW`-style dot/badge) — ordinary buttons stay black/outline/tertiary pills.

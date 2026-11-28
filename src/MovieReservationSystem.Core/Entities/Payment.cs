@@ -26,4 +26,13 @@ public class Payment
     public decimal? RefundedAmount { get; set; }
     public DateTime? RefundedAt { get; set; }
     public string? RefundReason { get; set; }
+
+    // U10/D22: identifier used by the gateway adapter and its webhook callbacks.
+    public string? GatewayPaymentId { get; set; }
+
+    // U8/D23: dispute state on the original payment (Opened | Resolved).
+    public string? DisputeStatus { get; set; }
+    public string? DisputeReason { get; set; }
+    public DateTime? DisputedAt { get; set; }
+    public DateTime? ResolvedAt { get; set; }
 }

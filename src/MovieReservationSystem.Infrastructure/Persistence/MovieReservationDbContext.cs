@@ -102,6 +102,10 @@ public class MovieReservationDbContext : DbContext
             e.Property(p => p.Note).HasMaxLength(500);
             e.Property(p => p.FailureReason).HasMaxLength(500);
             e.Property(p => p.RefundReason).HasMaxLength(500);
+            e.Property(p => p.GatewayPaymentId).HasMaxLength(100);
+            e.Property(p => p.DisputeStatus).HasMaxLength(24);
+            e.Property(p => p.DisputeReason).HasMaxLength(500);
+            e.HasIndex(p => p.GatewayPaymentId);
             e.HasOne(p => p.Reservation).WithMany().HasForeignKey(p => p.ReservationId);
             e.HasOne(p => p.RecordedByUser).WithMany().HasForeignKey(p => p.RecordedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);

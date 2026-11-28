@@ -5,9 +5,11 @@ const nav = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/genres', label: 'Genres' },
   { to: '/admin/cinemas', label: 'Cinemas' },
+  { to: '/admin/halls', label: 'Halls' },
   { to: '/admin/movies', label: 'Movies' },
   { to: '/admin/showtimes', label: 'Showtimes' },
   { to: '/admin/reservations', label: 'Reservations' },
+  { to: '/admin/payments', label: 'Payments' },
   { to: '/admin/reports', label: 'Reports' },
 ];
 
@@ -16,8 +18,8 @@ export function AdminLayout() {
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <div className="admin-brand">Admin</div>
-        <nav className="admin-nav">
+        <div className="admin-brand">Admin<span className="brand-dot">.</span></div>
+        <nav className="admin-nav" aria-label="Admin navigation">
           {nav.map((n) => (
             <NavLink
               key={n.to}
@@ -31,7 +33,7 @@ export function AdminLayout() {
         </nav>
         <div className="admin-sidebar-footer">
           <span className="muted">{user?.username}</span>
-          <button className="btn btn-tertiary btn-sm" onClick={logout}>Logout</button>
+          <button className="btn btn-tertiary btn-sm" type="button" onClick={logout}>Logout</button>
         </div>
       </aside>
       <main className="admin-main">
