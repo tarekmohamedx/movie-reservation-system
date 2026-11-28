@@ -230,8 +230,6 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 
 ## Next
 
-Backend Phase 1 is complete (Sprints 1–8). A **Phase 2 plan has been proposed** in
-`docs/Implementation.md` (Track A: React frontend Sprints 9–11; Track B: deferred
-backend work Sprints 12–13; plus cross-cutting Docker/CI). It is awaiting human
-approval before any implementation begins. Deferred items: U4, U6, U8, U10, CSV export,
-ad-hoc querying, seat tiers.
+Backend Phase 1 complete (Sprints 1–8). **Phase 2 Sprint 9 done** (frontend shell +
+auth + CORS). Sprints 10–11 (browsing/booking, admin UI) and Track B (Sprints 12–13)
+remain. API runs on :5000, Vite dev server on :5173.

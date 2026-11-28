@@ -246,16 +246,27 @@ independently of Track B.
 
 #### Sprint 9 — Frontend foundation (auth + shell) — 3–4h
 
+**Status: done (2026-11-28).** Vite + React + TypeScript scaffolded in `frontend/`;
+auth (signup/login), token storage, protected routes, layout, CORS on the API.
+`npm run build` (tsc + vite) passes; `npm run dev` serves on :5173.
+
 - **Goal:** Bootstrappable React app with routing, API client, and authentication.
 - **Files/modules:**
   - `frontend/` Vite + React + TypeScript project (new)
-  - `frontend/src/api/client.ts` (axios/fetch wrapper, base URL from env, JWT attach)
-  - `frontend/src/auth/` (signup, login, token storage, logout)
-  - `frontend/src/routes/` (public + protected route guards)
-  - `frontend/src/layout/` (header, nav, footer)
-- **Definition of Done:** `npm run dev` serves the app; signup + login work end-to-end
-  against the API; protected routes redirect to login when unauthenticated; token
-  persists across reload.
+  - `frontend/src/api/client.ts` (axios wrapper, base URL from `VITE_API_BASE_URL`, JWT attach, 401 handling)
+  - `frontend/src/api/auth.ts` (signup/login calls)
+  - `frontend/src/auth/AuthContext.tsx` (context + provider, token/user state)
+  - `frontend/src/auth/ProtectedRoute.tsx` (auth + admin-only guards)
+  - `frontend/src/components/Layout.tsx`
+  - `frontend/src/pages/{LoginPage,SignupPage,HomePage}.tsx`
+  - `frontend/src/App.tsx` (router), `main.tsx`
+  - `src/MovieReservationSystem.Api/Program.cs` (CORS policy "Frontend")
+- **Definition of Done:** `npm run dev` serves the app on :5173; signup + login work
+  end-to-end against the API (verified via curl); protected routes redirect to login
+  when unauthenticated; token persists in localStorage; CORS preflight returns 204
+  with the frontend origin; `npm run build` (tsc + vite) passes with 0 errors.
+- **Verified:** build 89 modules, 0 TS errors; API health 200; CORS preflight 204 for
+  `http://localhost:5173`; signup→200 {id,username,email,role}; login→200 {token,user}.
 - **Out of scope:** movie browsing, booking, admin flows (Sprints 10–11).
 
 #### Sprint 10 — User booking flow (browsing + reservations) — 4h

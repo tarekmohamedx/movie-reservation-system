@@ -1,0 +1,53 @@
+:root {
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  color: #1f2937;
+  background: #f9fafb;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: #111827;
+  color: #fff;
+}
+
+.app-header a, .app-header .brand { color: #fff; text-decoration: none; margin-right: 1rem; }
+.app-header nav { display: flex; gap: 0.75rem; align-items: center; }
+.app-header button.link-button {
+  background: none;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.app-main { flex: 1; padding: 1.5rem; max-width: 960px; margin: 0 auto; width: 100%; }
+
+.page h1 { margin-top: 0; }
+
+.auth-card {
+  max-width: 400px;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.auth-card label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
+.auth-card input { padding: 0.5rem; border: 1px solid #d1d5db; border-radius: 4px; }
+.auth-card button { padding: 0.6rem; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+.auth-card button:disabled { opacity: 0.6; cursor: not-allowed; }
+.error { color: #dc2626; margin: 0; }
+.muted { color: #6b7280; font-size: 0.9rem; }

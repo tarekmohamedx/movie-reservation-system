@@ -1,4 +1,4 @@
-# Review Questions — Sprints 3–8 (Movie Reservation System)
+# Review Questions — Sprints 3–9 (Movie Reservation System)
 
 Saved for later practice. Each sprint's questions were added after that sprint.
 Each question is a scenario. Answers are at the bottom — cover them up first.
@@ -134,6 +134,23 @@ reservation across all users?
 
 ---
 
+## Sprint 9 — extra questions (frontend)
+
+**Q25. Auth + CORS (Sprint 9)**
+The React app runs on `http://localhost:5173` and the API on `http://localhost:5000`.
+Why does the API need a CORS policy, and what origin must be allowed for the
+browser to let the frontend call `POST /account/login`?
+
+**Q26. Token storage (Sprint 9)**
+Where is the JWT kept on the client, how is it attached to API requests, and what
+happens to stored auth state when a request returns 401?
+
+**Q27. Route guards (Sprint 9)**
+A logged-in non-admin visits `/admin`. What happens? What happens when an
+unauthenticated user visits `/reservations`?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -235,3 +252,15 @@ expiry worker). All five `BookingFailureReason` values can appear (U13 keeps
 admin-only (U12: users book; admins view/manage). An admin uses `GET /admin/reservations`
 to see every reservation across all users (filterable by status, user, showtime, movie,
 date).
+
+**Q25.** Browsers block cross-origin requests unless the server opts in via CORS. The API
+must allow the frontend origin `http://localhost:5173` (policy "Frontend", added in
+`Program.cs`); the preflight `OPTIONS` returns 204 with `Access-Control-Allow-Origin`.
+
+**Q26.** The JWT is stored in `localStorage` under `token` (user under `user`). The axios
+client attaches `Authorization: Bearer <token>` on every request. On a 401 response the
+interceptor clears both keys and redirects to `/login`.
+
+**Q27.** `/admin` is wrapped in `ProtectedRoute adminOnly`: a non-admin is redirected to
+`/`. `/reservations` is wrapped in `ProtectedRoute`: an unauthenticated user is
+redirected to `/login` (with the original location saved for post-login return).
