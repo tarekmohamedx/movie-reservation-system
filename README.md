@@ -1,0 +1,89 @@
+# Movie Reservation System
+
+Backend system for a movie reservation service, built from the [roadmap.sh project brief](https://roadmap.sh/projects/movie-reservation-system). Users browse movies and showtimes, reserve seats, pay, and manage their reservations; admins manage movies, genres, cinemas, halls, showtimes, and reservations, and view reports.
+
+## Stack
+
+- **Backend:** ASP.NET Core 10, C#, EF Core 10, SQL Server
+- **Frontend:** React 19, TypeScript, Vite (admin + booking UI)
+- **Auth:** JWT with role claims (user / admin)
+- **Infra:** Docker Compose (SQL Server + API + nginx), background hosted services
+- **External:** TMDB API (movie metadata), SMTP (email notifications)
+
+## Highlights
+
+- **No double booking, enforced in the database.** A filtered unique index on `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL` makes seat ownership unique per showtime, so correctness does not depend on application code alone. Multi-seat bookings are all-or-nothing inside one transaction.
+- **Verified under contention.** A custom stress harness races 50 users against the same seat: exactly one winner, zero double bookings, zero partial reservations, and 100/100 duplicate payment webhooks handled idempotently. Numbers and runbook: [docs/Stress-Test-Report.md](docs/Stress-Test-Report.md).
+- **10-minute seat holds.** Seats are held as `Pending` at checkout; a background worker expires unpaid holds and releases the seats.
+- **Payment gateway adapter.** Sandbox gateway with charge + webhook flow, idempotent webhook processing, and dispute recording. The interface (`IPaymentGateway`) is ready for a real provider.
+- **Outbox notifications.** Reschedule/cancellation emails are queued in an outbox table inside the causing transaction and drained by a background delivery worker via SMTP.
+- **Showtime scheduling rules.** Conflict detection per hall with mandatory breaks (10 min internal + 15 min post-show), availability windows per cinema, and automatic rescheduling of future showtimes when a movie's duration changes.
+- **Admin reporting.** Seats reserved/available, revenue (locked-in booking prices), and failed booking attempts with reasons.
+
+## Solution layout
+
+```
+src/
+  MovieReservationSystem.Api/            # Controllers, JWT auth, hosted workers, config
+  MovieReservationSystem.Core/           # Entities + pure business-rule services
+  MovieReservationSystem.Infrastructure/ # EF Core, migrations, TMDB, email, payments, seed
+frontend/                                # React + Vite SPA
+tests/
+  MovieReservationSystem.Core.Tests/     # xUnit tests for the business rules
+  StressHarness/ + stress/               # Concurrency stress suite
+docs/                                    # Requirements, decision log, security register, stress reports
+```
+
+## Run it
+
+### With Docker (everything at once)
+
+```bash
+cp .env.example .env   # fill in the values
+docker compose up --build
+```
+
+- API: http://localhost:5000 (Swagger UI with JWT authorize button)
+- Frontend: http://localhost:8080
+- Seeded admin: `admin` / `admin` (dev only)
+
+### Locally (no Docker)
+
+```bash
+cd src/MovieReservationSystem.Api
+dotnet ef database update   # applies migrations to LocalDB
+dotnet run
+```
+
+Then `cd frontend && npm install && npm run dev`.
+
+Required configuration (see [.env.example](.env.example)): SQL Server password, JWT key, webhook secret. Optional: TMDB API key, SMTP settings (without SMTP, notifications stay Pending in the outbox for inspection).
+
+## Tests
+
+```bash
+dotnet test                                  # unit tests for the Core business rules
+powershell tests/stress/run-stress.ps1       # full concurrency suite (see docs/Stress-Testing.md)
+```
+
+## Main API surface
+
+| Area | Endpoints |
+|------|-----------|
+| Auth | `POST /account/signup`, `POST /account/login`, `POST /users/{id}/promote` |
+| Browse | `GET /movies?date=YYYY-MM-DD`, `GET /showtimes/{id}/seats` |
+| Reservations | `POST /reservations`, `GET /reservations`, `GET /reservations/{id}`, `DELETE /reservations/{id}` |
+| Payments | `POST /payments/{reservationId}/receive`, `POST /payments/{reservationId}/fail`, `POST /payments/gateway/webhook` |
+| Admin | CRUD for movies, genres, cinemas, halls, showtimes + `POST /showtimes/{id}/cancel`, `GET /reports/...` |
+
+## Project docs
+
+- [Requirements.md](Requirements.md) — product scope and rules
+- [Decision-Log.md](Decision-Log.md) — approved/confirmed/derived design decisions with reasons
+- [docs/Security_issues.md](docs/Security_issues.md) — risk register and dependency CVE audit
+- [docs/Stress-Testing.md](docs/Stress-Testing.md) + [docs/Stress-Test-Report.md](docs/Stress-Test-Report.md) — concurrency verification
+- [docs/Implementation.md](docs/Implementation.md) — sprint plan (real payment provider and cloud deployment are the remaining sprints)
+
+## Notes
+
+This project was built with AI-assisted development workflows (see AGENTS.md). All design decisions, trade-offs, and verification results are documented in the decision log and stress reports linked above.
