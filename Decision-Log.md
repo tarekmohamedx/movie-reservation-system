@@ -131,3 +131,8 @@ Non-essential unresolved details are deferred to design or implementation stages
 - D13–D19 and D22–D24 are derived implementation mechanisms (Sprint 13 adds the U10
   gateway adapter, U8 disputes and U6 admin seat-map), not new human-approved business
   rules; status changes to A1–A4, C1–C37 or human answers U1–U14 require explicit human approval.
+- Phase 3 (Sprints 14–17: Docker/config hygiene, stress tests, real provider, cloud
+  deployment) is **planned only** in `docs/Implementation.md`; it is not implemented and
+  adds no decisions. U10/U8 and the deployment/notification choices stay open. Any
+  mechanism introduced during implementation will be recorded as D25+ (derived), not
+  as a change to A1–A4, C1–C37 or U1–U14.

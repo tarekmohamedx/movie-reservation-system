@@ -369,13 +369,127 @@ decorative imagery were added.
 
 ### Cross-cutting / non-functional (any sprint)
 
-- Dockerfile + docker-compose (API + SQL Server) for reproducible dev.
-- CI: build + smoke test on push.
+- CI: build + smoke test on push (not yet scheduled).
 - Rotate the dev TMDB key (it was pasted in chat once).
-- Unit tests for services (currently smoke-tested only).
+- Unit tests for services (folded into the Sprint 15 proposal below).
 
 ### Approval required
 
 This plan does NOT change A1–A4, C1–C37, or any resolved U decision. It only
 schedules deferred items (U4, U6, U8, U10) and new frontend work. Human approval
-is required before any Phase 2 implementation begins.
+was given before Phases 1 and 2 implementation began.
+
+---
+
+## Phase 3 — proposed roadmap (from 2026-11-30)
+
+**Status: planned, not started. Nothing below was implemented on 2026-11-29.**
+These are infrastructure and verification sprints. They do **not** change A1–A4,
+C1–C37 or U1–U14. Where a choice is still an open human decision (U10 real
+provider, U8 chargebacks/reversals, deployment target, notification delivery),
+the sprint is **gated** and no answer is assumed or invented. Implementation
+mechanisms introduced in these sprints get recorded as **derived decisions
+(D25+)** — never as new approved business rules.
+
+Suggested order: **14 → 15 → 16 → 17**. Validate the seat-claim invariant under
+load *before* real money is involved.
+
+### Sprint 14 — Reproducible local stack (Docker + config hygiene) — 4h
+
+**Status: planned — candidate for tomorrow (2026-11-30). No human business-rule
+decision blocks this sprint.**
+
+- **Goal:** one command brings up the whole app without LocalDB; no secrets in
+  tracked files; the local stack resembles production constraints.
+- **Files/modules (proposed):**
+  - `docker-compose.yml` at repo root: `sqlserver` (SQL Server 2022 Linux image),
+    `api` (`src/MovieReservationSystem.Api/Dockerfile`), `web`
+    (`frontend/Dockerfile` → nginx with SPA fallback), named DB volume.
+  - `.env.example` (tracked) + `.env` (ignored) for `ConnectionStrings__DefaultConnection`,
+    `Jwt__Key`, `Tmdb__ApiKey`, `PaymentGateway__WebhookSecret`,
+    `PaymentGateway__ForceDeclinePrefix`, `Cors__AllowedOrigins`, `VITE_API_BASE_URL`.
+  - `src/MovieReservationSystem.Api/Program.cs` — CORS origins from config instead
+    of a hard-coded dev URL.
+  - Frontend API client — base URL from `VITE_API_BASE_URL` instead of a fixed
+    `localhost:5000`.
+  - Migration/seed step on container start (mechanism to confirm during sprint:
+    apply EF migrations at startup vs. an explicit one-off command).
+- **Definition of Done:**
+  - `docker compose up` builds and starts SQL Server + API + web on a machine with
+    no LocalDB and no manually installed SDKs beyond Docker.
+  - API `/health` returns healthy; the web app loads, login works, and a booking
+    can be made against the container database.
+  - `git grep -i 'DEV_ONLY_CHANGE_ME'` finds no real secrets in tracked files —
+    only dev placeholders / `.env.example`; `.env` is ignored.
+  - LocalDB smoke data is untouched (containers use their own volume).
+  - `dotnet build` 0 warnings/errors; `npm run build` 0 errors.
+- **Confirm before/during sprint (mechanisms, not rules):** SQL Server image tag,
+  published ports, and migrations-at-startup vs. explicit command. Record the
+  outcome as D25.
+- **Out of scope:** cloud deployment, real payments, CI, stress tooling, and
+  migrating the LocalDB smoke data into the container volume.
+
+### Sprint 15 — Concurrency & stress test suite — 4–6h
+
+**Status: planned; depends on Sprint 14 for an isolated test database.**
+
+- **Goal:** prove A1–A4 (no double-booking, multi-seat atomicity, unique seat
+  ownership) and the C26 expiry/payment race before live money is involved.
+- **Files/modules (proposed):** `tests/stress/` scripts (tool to confirm: k6 or a
+  small .NET harness), a runbook in `docs/Testing.md`, and optional xUnit service
+  tests.
+- **Scenarios:**
+  1. N parallel bookings of the same seat → exactly 1 success, N−1 × `409` with
+     `takenSeats`; verify no duplicate active `ReservationSeat` rows.
+  2. Overlapping multi-seat bookings → no partial reservation rows (A1/A4).
+  3. Expiry worker vs. `POST /payments/{id}/charge` race → status ends only
+     `Confirmed` or `Expired` (never both, never `Released`, per C26).
+  4. Webhook replay (100 duplicates) → idempotent no-op, single payment state.
+  5. Baseline load profile (browse + book) with p95 latency and error rate.
+- **Definition of Done:** scripts committed and runnable against the Docker
+  stack; zero double-bookings and zero partial reservations reported; results
+  recorded in `docs/Testing.md`.
+- **Gate:** the numeric pass thresholds and the tool choice are **proposed** —
+  confirm them as acceptance criteria before adopting; do not treat them as
+  existing requirements.
+- **Out of scope:** production load testing, real payment provider traffic.
+
+### Sprint 16 — Real payment provider (GATED) — 6–8h
+
+**Status: planned but blocked until a human decides U10 and the U8 reversal
+policy.** Sprint 14/15 work can proceed independently.
+
+- **Prerequisites (human):** provider choice, sandbox/live credentials, webhook
+  URL and secret, and what counts as a chargeback/reversal in reporting.
+- **Goal:** replace `SandboxPaymentGateway` with a real adapter behind the
+  existing `IPaymentGateway`; verified webhooks, idempotency, reconciliation,
+  real refund/chargeback status mapping. Keep offline `/receive` and `/fail` for
+  manual receipt cases.
+- **Definition of Done:** end-to-end live-mode charge in provider test environment
+  moves Pending → Confirmed; duplicate/replayed webhooks are no-ops; a full
+  refund updates the original `Payment` (D16) and dispute state (D23); no
+  secrets committed.
+- **Out of scope:** multi-currency conversion (currency stays per showtime, U14),
+  seat tiers, new money rounding rules (D21 stands).
+
+### Sprint 17 — Real deployment (GATED) — 6–8h
+
+**Status: planned but blocked until the deployment target, domain/TLS and budget
+are chosen.**
+
+- **Prerequisites (human):** cloud/PaaS vs. VPS, domain name, managed DB vs.
+  container DB, secret store, notification delivery mechanism (still unspecified).
+- **Goal:** deploy API + web with HTTPS, managed SQL DB with backups, CORS origins
+  set to the real domain, env-based secrets, static frontend hosting, health
+  checks, logs/metrics/alerts, and a deployment/rollback runbook.
+- **Definition of Done:** the app is reachable at the chosen domain, `/health` is
+  green, a booking + sandbox payment works end-to-end in the deployed
+  environment, and rollback is documented.
+- **Out of scope:** auto-scaling policies, CDN edge caching, multi-region.
+
+### Approval required
+
+Sprints 14 and 15 need only the normal per-sprint go-ahead. Sprint 16 must not
+start until U10/U8 are decided by a human; Sprint 17 must not start until the
+deployment target and domain are decided. No A/C/U decision status changes are
+proposed here.

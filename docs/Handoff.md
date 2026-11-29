@@ -234,5 +234,12 @@ Backend Phase 1 complete (Sprints 1–8). **All Sprint 13 work done** (gateway a
 sandbox charge/webhook, dispute open/resolve, admin seat-map) and the **whole frontend
 refreshed to `docs/DESIGN-minimax.md`** with user payment and admin payments/seat-map
 pages. A1–A4, C1–C37 and U1–U14 are unchanged; U10 real-provider choice and U8
-chargeback/reversal handling remain open human decisions. All 13 sprints complete;
-working tree committed.
+chargeback/reversal handling remain open human decisions. All 13 sprints complete,
+committed (`c7bcb51`) and pushed to `origin/master`.
+
+**Phase 3 planned (not started):** a proposed roadmap for Sprints 14–17 is in
+`docs/Implementation.md` — (14) Docker + config/secrets hygiene, (15) concurrency and
+stress tests, (16) real payment provider **gated on U10/U8**, (17) cloud deployment
+**gated on target/domain/TLS/notification decisions**. Sprint 14 is the candidate for
+2026-11-30. No business rules or decision statuses change; implementation mechanisms
+will be recorded as derived decisions (D25+) when the sprints are actually done.
