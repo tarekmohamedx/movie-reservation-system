@@ -1,9 +1,9 @@
 # Decision Log — Movie Reservation System
 
-**Status: Implementation (Sprints 1–8 complete).** Version 6 — records human answers for
-point 4 (U1–U14), the D3 model shape, derived implementation decisions (D1–D19), and
-remaining small open details. Human-approved decisions (A1–A4) and confirmed rules
-(C1–C37) are unchanged.
+**Status: Implementation (Sprints 1–15 complete; Phase 3 in progress).** Version 7 —
+records human answers for point 4 (U1–U14), the D3 model shape, derived implementation
+decisions (D1–D26), and remaining small open details. Human-approved decisions
+(A1–A4) and confirmed rules (C1–C37) are unchanged.
 
 ## Approved decisions (human-approved — do NOT change without new approval)
 
@@ -84,6 +84,8 @@ remaining small open details. Human-approved decisions (A1–A4) and confirmed r
 | D22 | U10 Sprint 13 gateway adapter: `IPaymentGateway` + `SandboxPaymentGateway`, user `POST /payments/{reservationId}/charge`, `POST /payments/gateway/webhook` with shared secret; a real provider remains a human decision (U10 open detail unchanged). Phase-1 offline `/receive`/`/fail` retained. | Derived (implementation, 2026-11-29) | A deterministic local adapter exercises the charge/webhook flow without resolving the open real-provider choice; conditional status updates keep the expiry worker from overwriting a charge. | Payment, Gateway |
 | D23 | U8 Sprint 13 disputes: dispute state is recorded on the original `Payment` (Opened/Resolved, reason, timestamps); a full refund still uses D16 fields with no external money movement; reversals remain open. | Derived (implementation, 2026-11-29) | Disputes extend the existing payment record rather than adding a second money ledger; the adapter refund call is recorded while the offline refund stays a status change. | Refunds, Payment |
 | D24 | U6 Sprint 13 admin seat-map: `GET /showtimes/{id}/seat-map` derives occupancy from Seats + active ReservationSeats + Reservation status (Available/Held/Booked); no schema change. | Derived (implementation, 2026-11-29) | U6 can be satisfied from D13's active-hold rows and C30 statuses; an admin-only derived view avoids new tables or duplicated occupancy state. | Seat reservation, Admin flows |
+| D25 | Sprint 14 reproducible local stack: `docker-compose.yml` (SQL Server 2022 + API + nginx web) and multi-stage Dockerfiles; config/secrets come from `Section__Key` env vars (`.env` ignored, `.env.example` tracked); `Cors:AllowedOrigins` is a comma-separated allow-list replacing hard-coded dev origins; migrations + admin seed continue to run at API startup. | Derived (implementation, 2026-11-30) | Reproducible environments and no secrets in tracked files; container run pending Docker install. No business rule changed. | Infrastructure, Configuration |
+| D26 | Sprint 15 concurrency/stress suite: `tests/StressHarness` (.NET 10 console, 50 concurrent users) + `tests/stress/run-stress.ps1` runner against an isolated LocalDB database `MovieReservationSystemStress` (dropped/recreated per run). Covers same-seat race, overlapping multi-seat race, charge-vs-expiry + worker expiry, 100× webhook replay, and a 600-request browse/seat burst. Numeric pass thresholds are test acceptance criteria, not business rules. | Derived (implementation, 2026-11-30) | Verifies A1–A4 and C26 under real contention without touching smoke data; no schema or business-rule change. Results in `docs/Stress-Test-Report.md`. | Verification, Reservation management, Payments |
 
 ## Resolved decisions — human answers recorded
 
@@ -119,20 +121,22 @@ Non-essential unresolved details are deferred to design or implementation stages
   Reservation ID of the purchased set (human answer, point 4, Q14).
 - C26/C30 aligned: `Expired` only; `Released` status removed per user decision.
 - PDF §24 vs U13 (recorded override, noted earlier): U13 recorded decision stands — already_taken metric included.
-- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D24 after applying approved decisions.
+- No contradictions found among C1–C13, A1–A4, C14–C37, D1–D26 after applying approved decisions.
 - Sprint 7 reconciliation (D17/D18): U5 blocks edits/deletes with active bookings, while
   C21/C33 require duration changes to auto-shift showtimes and keep reservations valid;
   the duration change is the one sanctioned exception, guarded by C17 availability (D17).
 
 ## Implementation status
 
-- Sprints 1–8 complete and verified by LocalDB smoke tests; `dotnet build` → 0 warnings,
-  0 errors. Latest migration: `Sprint7_Cancellations_Notifications` (no new migration in Sprint 8).
-- D13–D19 and D22–D24 are derived implementation mechanisms (Sprint 13 adds the U10
-  gateway adapter, U8 disputes and U6 admin seat-map), not new human-approved business
-  rules; status changes to A1–A4, C1–C37 or human answers U1–U14 require explicit human approval.
-- Phase 3 (Sprints 14–17: Docker/config hygiene, stress tests, real provider, cloud
-  deployment) is **planned only** in `docs/Implementation.md`; it is not implemented and
-  adds no decisions. U10/U8 and the deployment/notification choices stay open. Any
-  mechanism introduced during implementation will be recorded as D25+ (derived), not
-  as a change to A1–A4, C1–C37 or U1–U14.
+- Sprints 1–13 complete and verified by LocalDB smoke tests; `dotnet build` → 0
+  warnings, 0 errors. Latest migration: `Sprint7_Cancellations_Notifications` (no new
+  migration in Sprints 8–15).
+- D13–D26 are derived implementation mechanisms (Sprint 13 gateway/disputes/seat-map,
+  Sprint 14 stack, Sprint 15 stress suite), not new human-approved business rules;
+  status changes to A1–A4, C1–C37 or human answers U1–U14 require explicit human approval.
+- Phase 3: Sprint 14 (Docker + config hygiene) is implemented as **D25** (container run
+  pending a Docker install); Sprint 15 (concurrency/stress suite) is implemented as
+  **D26** with results in `docs/Stress-Test-Report.md`. Sprints 16–17 (real provider,
+  cloud deployment) remain **planned only** in `docs/Implementation.md`. U10/U8 and the
+  deployment/notification choices stay open. Later mechanisms will be recorded as
+  D27+ (derived), not as a change to A1–A4, C1–C37 or U1–U14.

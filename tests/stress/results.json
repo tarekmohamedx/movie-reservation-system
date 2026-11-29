@@ -1,0 +1,52 @@
+{
+  "runId": "20261129222419",
+  "baseUrl": "http://localhost:5055",
+  "generatedAtUtc": "2026-11-29T22:24:23.3101911Z",
+  "users": 50,
+  "setup": {
+    "cinemaId": "66b256d0-fb27-43c9-b755-a9cc2b64b261",
+    "hallId": "1652dc44-c675-4864-994d-720016d54b6b",
+    "movieId": "8eb46885-56ed-4f3f-8468-c4685618a87c",
+    "showtime1": "5a9c2095-09c8-4f32-b6ea-f2e078c9e67a",
+    "showtime2": "7f5940be-6ef8-4365-a437-577f70eccdae",
+    "showtime3": "66abaf57-4967-405e-b543-76661df60294",
+    "showtime4": "3c14daf0-e076-400b-ad33-11ef88dab54d"
+  },
+  "scenario1_sameSeatRace": {
+    "concurrency": 50,
+    "success": 1,
+    "conflict409": 49,
+    "other": 0,
+    "activeReservations": 1,
+    "winnerActiveSeats": 1
+  },
+  "scenario2_multiSeatAtomicity": {
+    "concurrency": 50,
+    "success": 1,
+    "conflict409": 49,
+    "other": 0,
+    "activeReservations": 1,
+    "winnerActiveSeats": 2
+  },
+  "scenario4_webhookReplay": {
+    "replays": 100,
+    "ok200": 100,
+    "non200": 0,
+    "paymentCount": 1,
+    "paymentStatus": "Received",
+    "refunded": false
+  },
+  "scenario5_load": {
+    "workers": 20,
+    "iterationsPerWorker": 15,
+    "requests": 600,
+    "errors": 0,
+    "errorRatePct": 0,
+    "p50Ms": 10.3,
+    "p95Ms": 26.5,
+    "p99Ms": 168.9,
+    "maxMs": 195,
+    "throughputRps": 1227.5,
+    "wallSeconds": 0.49
+  }
+}

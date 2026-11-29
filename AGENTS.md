@@ -1,4 +1,4 @@
-# Movie Reservation System — Agent Rules (Planning Phase)
+# Movie Reservation System — Agent Rules (Implementation Phase)
 
 ## Project overview
 
@@ -9,17 +9,19 @@ Roadmap source: https://roadmap.sh/projects/movie-reservation-system
 
 ## Current phase
 
-**All 13 sprints complete, committed and pushed.** Phase 1 backend (Sprints 1–8) and
-Phase 2 (Sprints 9–13: frontend shell/auth/CORS, movie browsing/booking, admin UI,
-CSV/date filters, MiniMax design refresh, gateway adapter + sandbox charge/webhook,
-dispute recording, admin seat-map). A1–A4, C1–C37, U1–U14 unchanged; U10 real provider
-and U8 reversals remain open human decisions.
+**Sprints 1–13 complete and pushed.** Phase 1 backend (Sprints 1–8) and Phase 2
+(Sprints 9–13: frontend shell/auth/CORS, movie browsing/booking, admin UI, CSV/date
+filters, MiniMax design refresh, gateway adapter + sandbox charge/webhook, dispute
+recording, admin seat-map). A1–A4, C1–C37, U1–U14 unchanged; U10 real provider and U8
+reversals remain open human decisions.
 
-**Phase 3 (planned, not started):** Sprints 14–17 proposed in `docs/Implementation.md`
-— Docker + config hygiene, concurrency/stress tests, real payment provider (gated on
-U10/U8), cloud deployment (gated on target/domain/TLS/notification decisions). Sprint 14
-is the candidate for 2026-11-30. No business rules or decision statuses are changed by
-the plan.
+**Phase 3 in progress:** Sprint 14 (Docker + config hygiene, D25) is implemented but its
+container run is pending a Docker Desktop install. Sprint 15 (concurrency/stress suite,
+D26) is implemented — runbook in `docs/Stress-Testing.md`, results in
+`docs/Stress-Test-Report.md`. Sprints 16–17 remain planned in `docs/Implementation.md` —
+real payment provider (gated on U10/U8), cloud deployment (gated on
+target/domain/TLS/notification decisions). No business rules or decision statuses are
+changed by the plan.
 
 ## Rules for AI agents working on this project
 

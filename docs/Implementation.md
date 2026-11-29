@@ -381,78 +381,94 @@ was given before Phases 1 and 2 implementation began.
 
 ---
 
-## Phase 3 — proposed roadmap (from 2026-11-30)
+## Phase 3 — roadmap (from 2026-11-30)
 
-**Status: planned, not started. Nothing below was implemented on 2026-11-29.**
-These are infrastructure and verification sprints. They do **not** change A1–A4,
-C1–C37 or U1–U14. Where a choice is still an open human decision (U10 real
-provider, U8 chargebacks/reversals, deployment target, notification delivery),
-the sprint is **gated** and no answer is assumed or invented. Implementation
-mechanisms introduced in these sprints get recorded as **derived decisions
-(D25+)** — never as new approved business rules.
+**Status: in progress — Sprint 14 (D25) and Sprint 15 (D26) implemented 2026-11-30;
+Sprints 16–17 planned.** These are infrastructure and verification sprints. They do
+**not** change A1–A4, C1–C37 or U1–U14. Where a choice is still an open human
+decision (U10 real provider, U8 chargebacks/reversals, deployment target, notification
+delivery), the sprint is **gated** and no answer is assumed or invented. Implementation
+mechanisms introduced in these sprints get recorded as **derived decisions (D25+)** —
+never as new approved business rules.
 
 Suggested order: **14 → 15 → 16 → 17**. Validate the seat-claim invariant under
 load *before* real money is involved.
 
 ### Sprint 14 — Reproducible local stack (Docker + config hygiene) — 4h
 
-**Status: planned — candidate for tomorrow (2026-11-30). No human business-rule
-decision blocks this sprint.**
+**Status: implemented 2026-11-30 — container run not yet verified (Docker CLI is not
+installed on this machine).** No human business-rule decision blocked this sprint.
 
 - **Goal:** one command brings up the whole app without LocalDB; no secrets in
   tracked files; the local stack resembles production constraints.
-- **Files/modules (proposed):**
-  - `docker-compose.yml` at repo root: `sqlserver` (SQL Server 2022 Linux image),
-    `api` (`src/MovieReservationSystem.Api/Dockerfile`), `web`
-    (`frontend/Dockerfile` → nginx with SPA fallback), named DB volume.
-  - `.env.example` (tracked) + `.env` (ignored) for `ConnectionStrings__DefaultConnection`,
-    `Jwt__Key`, `Tmdb__ApiKey`, `PaymentGateway__WebhookSecret`,
-    `PaymentGateway__ForceDeclinePrefix`, `Cors__AllowedOrigins`, `VITE_API_BASE_URL`.
-  - `src/MovieReservationSystem.Api/Program.cs` — CORS origins from config instead
-    of a hard-coded dev URL.
-  - Frontend API client — base URL from `VITE_API_BASE_URL` instead of a fixed
-    `localhost:5000`.
-  - Migration/seed step on container start (mechanism to confirm during sprint:
-    apply EF migrations at startup vs. an explicit one-off command).
+- **Files/modules (delivered):**
+  - `docker-compose.yml` — `sqlserver` (SQL Server 2022 Linux, named `mssql-data`
+    volume, `sqlcmd` healthcheck), `api` (built from the repo root, waits for SQL),
+    `web` (nginx serving the Vite build, waits for the API).
+  - `src/MovieReservationSystem.Api/Dockerfile` — multi-stage `sdk:10.0` →
+    `aspnet:10.0`, runs as the non-root `app` user, listens on `8080`.
+  - `frontend/Dockerfile` + `frontend/nginx.conf` — `node:22-alpine` build → nginx
+    with SPA fallback and `/healthz`.
+  - `.env.example` (tracked) + `.env` (ignored) for `MSSQL_SA_PASSWORD`, `JWT_KEY`,
+    `TMDB_API_KEY`, `GATEWAY_WEBHOOK_SECRET`, `CORS_ALLOWED_ORIGINS`,
+    `VITE_API_BASE_URL`.
+  - `src/MovieReservationSystem.Api/Configuration/CorsOptions.cs` + `Program.cs` —
+    `Cors:AllowedOrigins` (comma-separated) replaces the hard-coded dev origins,
+    with local-dev defaults when unset.
+  - `.dockerignore` (root) and `frontend/.dockerignore` keep secrets and build
+    outputs out of the images.
+  - Frontend `VITE_API_BASE_URL` was already supported by `frontend/src/api/client.ts`.
 - **Definition of Done:**
-  - `docker compose up` builds and starts SQL Server + API + web on a machine with
-    no LocalDB and no manually installed SDKs beyond Docker.
-  - API `/health` returns healthy; the web app loads, login works, and a booking
-    can be made against the container database.
-  - `git grep -i 'DEV_ONLY_CHANGE_ME'` finds no real secrets in tracked files —
-    only dev placeholders / `.env.example`; `.env` is ignored.
-  - LocalDB smoke data is untouched (containers use their own volume).
-  - `dotnet build` 0 warnings/errors; `npm run build` 0 errors.
-- **Confirm before/during sprint (mechanisms, not rules):** SQL Server image tag,
-  published ports, and migrations-at-startup vs. explicit command. Record the
-  outcome as D25.
+  - ⏳ `docker compose up` — files written; **not run here because Docker is not
+    installed**. Run `docker compose up --build` once Docker Desktop is available.
+  - ✅ API `/health` healthy locally on 5000 after the change.
+  - ✅ CORS: `Cors__AllowedOrigins=http://localhost:9999` returned
+    `Access-Control-Allow-Origin: http://localhost:9999` on preflight; an unlisted
+    origin received no allow header.
+  - ✅ `git check-ignore .env` confirms `.env` is ignored; no real secrets in
+    tracked files (only dev placeholders in `.env.example` / `appsettings.json`).
+  - ✅ LocalDB smoke data untouched (the container uses its own `mssql-data` volume).
+  - ✅ `dotnet build` 0 warnings/errors; `dotnet publish` (Release,
+    `UseAppHost=false`) succeeds; `npm run build` 0 errors.
+- **Mechanisms (D25):** SQL Server 2022 image; migrations + admin seed already run
+  at API startup (`Program.cs`), so the container applies them on boot; nginx SPA
+  fallback; configuration via `Section__Key` env vars.
 - **Out of scope:** cloud deployment, real payments, CI, stress tooling, and
   migrating the LocalDB smoke data into the container volume.
 
 ### Sprint 15 — Concurrency & stress test suite — 4–6h
 
-**Status: planned; depends on Sprint 14 for an isolated test database.**
+**Status: implemented 2026-11-30 as D26. All five scenarios passed; results in
+[`Stress-Test-Report.md`](Stress-Test-Report.md), process/runbook in
+[`Stress-Testing.md`](Stress-Testing.md).**
 
 - **Goal:** prove A1–A4 (no double-booking, multi-seat atomicity, unique seat
   ownership) and the C26 expiry/payment race before live money is involved.
-- **Files/modules (proposed):** `tests/stress/` scripts (tool to confirm: k6 or a
-  small .NET harness), a runbook in `docs/Testing.md`, and optional xUnit service
-  tests.
-- **Scenarios:**
-  1. N parallel bookings of the same seat → exactly 1 success, N−1 × `409` with
-     `takenSeats`; verify no duplicate active `ReservationSeat` rows.
-  2. Overlapping multi-seat bookings → no partial reservation rows (A1/A4).
-  3. Expiry worker vs. `POST /payments/{id}/charge` race → status ends only
-     `Confirmed` or `Expired` (never both, never `Released`, per C26).
-  4. Webhook replay (100 duplicates) → idempotent no-op, single payment state.
-  5. Baseline load profile (browse + book) with p95 latency and error rate.
-- **Definition of Done:** scripts committed and runnable against the Docker
-  stack; zero double-bookings and zero partial reservations reported; results
-  recorded in `docs/Testing.md`.
-- **Gate:** the numeric pass thresholds and the tool choice are **proposed** —
-  confirm them as acceptance criteria before adopting; do not treat them as
-  existing requirements.
-- **Out of scope:** production load testing, real payment provider traffic.
+- **Files/modules (delivered):**
+  - `tests/StressHarness/` — .NET 10 console harness (setup + scenarios 1, 2, 4, 5).
+  - `tests/stress/run-stress.ps1` — drops/recreates the isolated LocalDB database
+    `MovieReservationSystemStress`, builds the API and harness, starts the API on
+    port 5055, runs the suite, stops the API.
+  - `tests/stress/expired-hold.ps1` — scenario 3 (stale charge + worker expiry).
+  - `docs/Stress-Testing.md` (runbook) and `docs/Stress-Test-Report.md` (results).
+- **Scenarios and recorded results (50 users, 60-seat hall):**
+  1. Same-seat race → **1 success, 49 × `409`, 0 other**; one active reservation.
+  2. Overlapping multi-seat pairs → **1 success, 49 × `409`**; winner holds both
+     seats, no partial reservation.
+  3. Expiry race → stale charge returned `409`, reservation `Expired`, seat released,
+     `PendingExpired` attempt recorded; the worker expired an untouched hold in
+     **4.74 s**.
+  4. Webhook replay → **100/100 `200`**, exactly **1** payment (`Received`).
+  5. Browse/seat load → **600 requests, 0 errors**, p50 **10.3 ms**, p95 **26.5 ms**,
+     ~**1,227 req/s** on this machine (not a capacity benchmark).
+- **Definition of Done:** scripts committed and runnable against an isolated LocalDB
+  database (the Docker-stack run is still pending Sprint 14's Docker install); zero
+  double-bookings and zero partial reservations reported; results recorded in
+  `docs/Stress-Test-Report.md`.
+- **Gate:** the numeric pass thresholds and the tool choice are **proposed acceptance
+  criteria** — used for this run but not adopted as existing requirements. Confirm or
+  change them as human acceptance criteria.
+- **Out of scope:** production load testing, real payment-provider traffic.
 
 ### Sprint 16 — Real payment provider (GATED) — 6–8h
 

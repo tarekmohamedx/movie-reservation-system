@@ -2,15 +2,18 @@
 
 ## State
 
-Backend Phase 1. **Sprints 1–8 complete.** All 8 planned sprints are done; backend is
-feature-complete for the roadmap. Phase 2 (React frontend) and deployment are deferred.
-Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of truth for rules.
+**Sprints 1–13 complete** (backend + React frontend), and Phase 3 infrastructure/
+verification work is in progress: Sprint 14 (Docker + config hygiene, D25) and Sprint 15
+(concurrency/stress suite, D26) are implemented. The real payment provider (Sprint 16)
+and deployment (Sprint 17) remain gated on human decisions. Planning is closed;
+`Requirements.md` and `Decision-Log.md` are the source of truth for rules.
 
 ## Done
 
 **Planning**
-- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D20 derived,
-  U1–U14 resolved, remaining details deferred to design/implementation stages.
+- Requirements + decision log finalised: A1–A4 approved, C1–C37 confirmed, D1–D20 derived
+  at planning (D21–D26 added during implementation), U1–U14 resolved, remaining details
+  deferred to design/implementation stages.
 - Planning audit applied: `Expired` is the only failure status (`Released` removed);
   cancellation grace period = 30 minutes; price + currency stored on **Showtime** (U14,
   Requirements.md updated to match).
@@ -84,6 +87,18 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
   availability windows required (C17), soft delete (C22).
 - NuGet audit warnings fixed (see `docs/Security_issues.md`): Microsoft.OpenApi 2.0.0 → 2.7.5,
   System.Security.Cryptography.Pkcs/Xml 9.0.4/9.0.0 → 9.0.23. Build is now 0 warnings.
+
+**Sprint 14 — Docker + config hygiene (D25)**
+- `docker-compose.yml` (SQL Server 2022 + API + nginx web), multi-stage Dockerfiles,
+  `frontend/nginx.conf`, `.dockerignore` files, `.env.example` (tracked) + `.env`
+  (ignored), and `Cors:AllowedOrigins` config. Container run pending Docker install.
+
+**Sprint 15 — concurrency/stress suite (D26)**
+- `tests/StressHarness` (.NET 10 console) + `tests/stress/run-stress.ps1` /
+  `expired-hold.ps1` against isolated LocalDB `MovieReservationSystemStress`.
+- All five scenarios passed (1 winner per contested seat, no partial bookings, safe
+  expiry/charge race, idempotent webhook replay, 600-request burst with 0 errors).
+  Runbook `docs/Stress-Testing.md`; results `docs/Stress-Test-Report.md`.
 
 ### Endpoints available
 
@@ -210,14 +225,25 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
 - D20: Sprint 8 reporting aggregates from existing tables (no new schema): capacity =
   hall seat count minus active holds; revenue = sum of PriceLocked on Confirmed
   reservations (D11); failed attempts = all BookingAttempt rows (U13). Admin-only.
+- D25: Sprint 14 reproducible stack — `docker-compose.yml` (SQL Server 2022 + API +
+  nginx web), multi-stage Dockerfiles, env-based config (`Section__Key`), and a
+  configurable `Cors:AllowedOrigins` list. `.env` is ignored; `.env.example` is tracked.
+  Migrations + admin seed run at API startup, so the container bootstraps itself.
+- D26: Sprint 15 concurrency/stress suite — `tests/StressHarness` (.NET 10 console,
+  50 users) + `tests/stress/run-stress.ps1` against an isolated LocalDB database
+  `MovieReservationSystemStress` (dropped/recreated per run). Scenarios: same-seat
+  race, overlapping multi-seat race, stale charge + worker expiry, 100× webhook replay,
+  and a 600-request browse/seat burst. Runbook in `docs/Stress-Testing.md`; results in
+  `docs/Stress-Test-Report.md`. Thresholds are test criteria, not business rules.
 
 ## Known issues / open items
 
 1. Deferred by decision: U4 money rounding (design), U8 reversal/dispute edge cases and
    U10 phase-2 payment gateway (implementation). Phase-1 refunds are recorded as status
    only; no external money movement.
-2. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–7 were verified by the
-   smoke tests above, not by a written scenario list.
+2. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–14 were verified by the
+   smoke tests above, and Sprint 15 has its own suite/report (`docs/Stress-Testing.md`,
+   `docs/Stress-Test-Report.md`).
 3. EF Core emits a runtime `MultipleCollectionIncludeWarning` when projecting movies with
    genres, availabilities and showtimes; it is a performance hint, not a build warning.
 4. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City` (and `Maadi Mall`),
@@ -227,6 +253,13 @@ Planning is closed; `Requirements.md` and `Decision-Log.md` are the source of tr
    reservations, payment receipts (some refunded), `BookingAttempts` and `NotificationOutboxes`
    rows, plus throwaway `s7u#####` accounts. Delete or reuse as you like.
 5. The TMDB key was pasted in chat once — rotate it at themoviedb.org if that transcript is shared.
+6. Docker Desktop is **not installed** on the dev machine, so the Sprint 14 compose
+   stack has not been run end-to-end. Once installed: copy `.env.example` to `.env`
+   (already present locally), then `docker compose up --build`; API on
+   `http://localhost:5000`, web on `http://localhost:8080`.
+7. The Sprint 15 stress suite is **local-only and not wired into CI**. It needs
+   LocalDB and drops `MovieReservationSystemStress` by default; the Docker SQL Server
+   run is still pending item #6.
 
 ## Next
 
@@ -237,9 +270,11 @@ pages. A1–A4, C1–C37 and U1–U14 are unchanged; U10 real-provider choice an
 chargeback/reversal handling remain open human decisions. All 13 sprints complete,
 committed (`c7bcb51`) and pushed to `origin/master`.
 
-**Phase 3 planned (not started):** a proposed roadmap for Sprints 14–17 is in
-`docs/Implementation.md` — (14) Docker + config/secrets hygiene, (15) concurrency and
-stress tests, (16) real payment provider **gated on U10/U8**, (17) cloud deployment
-**gated on target/domain/TLS/notification decisions**. Sprint 14 is the candidate for
-2026-11-30. No business rules or decision statuses change; implementation mechanisms
-will be recorded as derived decisions (D25+) when the sprints are actually done.
+**Phase 3:** Sprint 14 (Docker + config hygiene) is **implemented 2026-11-30** as D25 —
+compose stack, multi-stage images, `.env`/`.env.example`, and configurable CORS. The
+container run is **pending a Docker Desktop install** (see Known issues #6). Sprint 15
+(concurrency/stress suite) is **implemented 2026-11-30** as D26 — all five scenarios
+passed against the isolated `MovieReservationSystemStress` database (see
+`docs/Stress-Test-Report.md`). Sprints 16–17 remain planned: (16) real payment provider
+**gated on U10/U8**, (17) cloud deployment **gated on target/domain/TLS/notification
+decisions**. No business rules or decision statuses changed.

@@ -1,0 +1,28 @@
+{
+    "generatedAtUtc":  "2026-11-29T22:24:28.5585870Z",
+    "baseUrl":  "http://localhost:5055",
+    "showtimeId":  "66abaf57-4967-405e-b543-76661df60294",
+    "chargeOnStaleHold":  {
+                              "reservationId":  "bb9fd5e2-4ec2-4099-b64e-25db81df25b4",
+                              "httpStatus":  409,
+                              "error":  "The 10-minute hold expired; seats were released.",
+                              "reservationStatusAfter":  3,
+                              "statusName":  "Expired",
+                              "seatAvailableAfter":  true,
+                              "releasedSeatRows":  1,
+                              "pendingExpiredAttempts":  1,
+                              "pass":  true
+                          },
+    "workerExpiry":  {
+                         "reservationId":  "d1205dce-cca5-4fed-8bc6-619f3742e9c2",
+                         "expiredAfterSeconds":  4.74,
+                         "pollTimeoutSeconds":  25,
+                         "reservationStatusAfter":  3,
+                         "statusName":  "Expired",
+                         "seatAvailableAfter":  true,
+                         "releasedSeatRows":  1,
+                         "pendingExpiredAttempts":  1,
+                         "pass":  true
+                     },
+    "pass":  true
+}

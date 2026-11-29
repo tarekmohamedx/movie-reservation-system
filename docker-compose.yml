@@ -1,0 +1,66 @@
+# Sprint 14 (D25): reproducible local stack — SQL Server + API + nginx web.
+# Copy .env.example to .env first (`.env` is git-ignored).
+name: movie-reservation-system
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      # The 2022 image ships sqlcmd under mssql-tools18 (newer) or mssql-tools (older).
+      test: ["CMD-SHELL", "( /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null ) || ( /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null )"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  api:
+    build:
+      context: .
+      dockerfile: src/MovieReservationSystem.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=MovieReservationSystem;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;"
+      Jwt__Key: "${JWT_KEY:?set JWT_KEY in .env}"
+      Jwt__Issuer: MovieReservationSystem
+      Jwt__Audience: MovieReservationSystem
+      Jwt__ExpiryMinutes: "60"
+      Tmdb__ApiKey: "${TMDB_API_KEY:-}"
+      PaymentGateway__Provider: Sandbox
+      PaymentGateway__WebhookSecret: "${GATEWAY_WEBHOOK_SECRET:?set GATEWAY_WEBHOOK_SECRET in .env}"
+      PaymentGateway__ForceDeclinePrefix: fail
+      Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:8080}"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    ports:
+      - "5000:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: "${VITE_API_BASE_URL:-http://localhost:5000}"
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+volumes:
+  mssql-data:

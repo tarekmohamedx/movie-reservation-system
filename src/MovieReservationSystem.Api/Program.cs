@@ -41,14 +41,15 @@ builder.Services.AddOpenApi(options =>
         return Task.CompletedTask;
     });
 });
+// Sprint 14 (D25): browser origins come from Cors:AllowedOrigins (comma-separated)
+// so the same image works for local dev, Docker and deployment.
+var corsOptions = builder.Configuration.GetSection(CorsOptions.SectionName).Get<CorsOptions>()
+    ?? new CorsOptions();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
-        policy.WithOrigins(
-                "http://localhost:5173",
-                "http://127.0.0.1:5173",
-                "http://localhost:4173")
+        policy.WithOrigins(corsOptions.ParseOrigins())
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();

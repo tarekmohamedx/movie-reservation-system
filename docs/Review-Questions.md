@@ -219,6 +219,38 @@ states in the admin seat map? Are brand colors used on ordinary buttons?
 
 ---
 
+## Sprint 14 — extra questions (Docker + config)
+
+**Q41. One-command stack (D25, Sprint 14)**
+Which services does `docker compose up` start, and on which host ports are the API
+and the web app exposed?
+
+**Q42. Secrets (D25, Sprint 14)**
+Where do the JWT key, SQL password and gateway webhook secret come from in the
+Docker stack, and is `.env` committed?
+
+**Q43. CORS config (D25, Sprint 14)**
+How do you allow a new browser origin, and what happens if `Cors:AllowedOrigins`
+is not set?
+
+---
+
+## Sprint 15 — extra questions (stress + concurrency)
+
+**Q44. Stress isolation (D26, Sprint 15)**
+Which database does the stress suite use, and how is the normal smoke database
+protected?
+
+**Q45. Same-seat race (A2/A3, D26, Sprint 15)**
+When 50 users book the same seat at the same instant, what should the result counts
+be, and what mechanism decides the winner?
+
+**Q46. Expiry race (C26, D26, Sprint 15)**
+What happens when a charge arrives after the 10-minute hold expired, and how quickly
+does the background worker expire an untouched hold?
+
+---
+
 ## Answers
 
 **Q1.** `400` — `Each cinema can appear only once in the availability list.`
@@ -393,3 +425,35 @@ the landing hero uses `{typography.hero-display}` (80px). The admin seat map sho
 **Available**, **Held** (Pending) and **Booked** (Confirmed), derived from existing
 tables with no schema change (D24). Brand colors are confined to identity moments
 (e.g., the `NEW`-style dot/badge) — ordinary buttons stay black/outline/tertiary pills.
+
+**Q41.** Three services: `sqlserver` (SQL Server 2022, host `1433`), `api` (host
+`5000` → container `8080`) and `web` (host `8080` → container `80`). The API and web
+wait on `depends_on` + healthchecks; the DB uses the named `mssql-data` volume.
+
+**Q42.** From environment variables (`Section__Key` convention) supplied by `.env`,
+which is git-ignored; only `.env.example` with placeholders is tracked. Compose maps
+them to `Jwt__Key`, `MSSQL_SA_PASSWORD` (inside the connection string) and
+`PaymentGateway__WebhookSecret`. No real secrets are committed.
+
+**Q43.** Set `Cors:AllowedOrigins` / `Cors__AllowedOrigins` to a comma-separated list
+(e.g. `http://localhost:8080,https://app.example.com`). When unset, the API falls back
+to local dev origins (`localhost:5173`, `127.0.0.1:5173`, `localhost:4173`,
+`localhost:8080`). Origins not on the list receive no `Access-Control-Allow-Origin`.
+
+**Q44.** The suite uses a separate LocalDB database,
+`MovieReservationSystemStress`, and starts the API on port `5055`. The runner drops
+and recreates that database by default (unless `-KeepDatabase`), so the normal
+`MovieReservationSystem` smoke data is never opened or modified. See
+`docs/Stress-Testing.md`.
+
+**Q45.** Exactly **1 success**, **49 × `409`**, and **0 other** statuses, with one
+active reservation left. The filtered unique index
+`IX_ReservationSeats_ActiveSeatPerShowtime` is the final arbiter (A3); the controller
+catches the duplicate-key violation and returns `409` with `takenSeatIds` /
+`takenSeats`. The recorded run matched exactly: 1 / 49 / 0.
+
+**Q46.** A stale charge returns **`409`** with “The 10-minute hold expired; seats were
+released.” The reservation becomes **`Expired`**, its `ReservationSeat` rows get
+`ReleasedAt`, and a `BookingAttempt(PendingExpired)` row is recorded — no payment is
+confirmed. The `PendingExpiryWorker` polls every 5 seconds; in the recorded run it
+expired an untouched hold in **4.74 s**. See `docs/Stress-Test-Report.md`.
