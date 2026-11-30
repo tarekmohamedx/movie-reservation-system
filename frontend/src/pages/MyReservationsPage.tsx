@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { listReservations, cancelReservation, STATUS_LABELS, type Reservation } from '../api/reservations';
 import { chargeReservation, startCheckout, USE_STRIPE } from '../api/payments';
 import { PageHeader, StatusBadge, EmptyState, HoldCountdown, reservationTone } from '../components/ui';
@@ -11,16 +11,16 @@ export function MyReservationsPage() {
 
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     listReservations()
       .then(setReservations)
       .catch((e) => setError(e?.response?.data?.error ?? 'Failed to load reservations.'))
       .finally(() => setLoading(false));
-  };
+  }, []);
 
-  useEffect(load, []);
+  useEffect(load, [load]);
 
   // Back from Stripe Checkout: the webhook confirms the reservation, so poll briefly.
   useEffect(() => {

@@ -93,7 +93,7 @@ export function reservationTone(status: number): 'success' | 'info' | 'neutral' 
 
 /** Live mm:ss countdown to an ISO expiry time (used for the 10-minute seat hold). */
 export function HoldCountdown({ expiresAt, onExpire }: { expiresAt: string; onExpire?: () => void }) {
-  const target = new Date(expiresAt).getTime();
+  const target = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(expiresAt) ? expiresAt : expiresAt + 'Z').getTime();
   const [left, setLeft] = useState(() => Math.max(0, target - Date.now()));
   useEffect(() => {
     const t = setInterval(() => {
