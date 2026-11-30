@@ -47,7 +47,7 @@ public sealed class StripeClient
         var form = new List<KeyValuePair<string, string>>
         {
             new("mode", "payment"),
-            new("payment_method_types[0]", "card"),
+            new("allowed_payment_method_types[0]", "card"),
             new("client_reference_id", r.ReservationId.ToString()),
             new("success_url", r.SuccessUrl),
             new("cancel_url", r.CancelUrl),
