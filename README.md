@@ -13,7 +13,7 @@ Backend system for a movie reservation service, built from the [roadmap.sh proje
 ## Highlights
 
 - **No double booking, enforced in the database.** A filtered unique index on `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL` makes seat ownership unique per showtime, so correctness does not depend on application code alone. Multi-seat bookings are all-or-nothing inside one transaction.
-- **Verified under contention.** A custom stress harness races 50 users against the same seat: exactly one winner, zero double bookings, zero partial reservations, and 100/100 duplicate payment webhooks handled idempotently. Numbers and runbook: [docs/Stress-Test-Report.md](docs/Stress-Test-Report.md).
+- **Verified under contention.** A custom stress harness races 50 users against the same seat: exactly one winner, zero double bookings, zero partial reservations, and 100/100 duplicate payment webhooks handled idempotently. Numbers and runbook: [docs/testing/Stress-Test-Report.md](docs/testing/Stress-Test-Report.md).
 - **10-minute seat holds.** Seats are held as `Pending` at checkout; a background worker expires unpaid holds and releases the seats.
 - **Payment gateway adapter.** Sandbox gateway with charge + webhook flow, idempotent webhook processing, and dispute recording. The interface (`IPaymentGateway`) is ready for a real provider.
 - **Outbox notifications.** Reschedule/cancellation emails are queued in an outbox table inside the causing transaction and drained by a background delivery worker via SMTP.
@@ -31,7 +31,7 @@ frontend/                                # React + Vite SPA
 tests/
   MovieReservationSystem.Core.Tests/     # xUnit tests for the business rules
   StressHarness/ + stress/               # Concurrency stress suite
-docs/                                    # Requirements, decision log, security register, stress reports
+docs/                                    # requirements/, decisions/, planning/, testing/, security/, design/
 ```
 
 ## Run it
@@ -63,7 +63,7 @@ Required configuration (see [.env.example](.env.example)): SQL Server password, 
 
 ```bash
 dotnet test                                  # unit tests for the Core business rules
-powershell tests/stress/run-stress.ps1       # full concurrency suite (see docs/Stress-Testing.md)
+powershell tests/stress/run-stress.ps1       # full concurrency suite (see docs/testing/Stress-Testing.md)
 ```
 
 ## Main API surface
@@ -78,11 +78,11 @@ powershell tests/stress/run-stress.ps1       # full concurrency suite (see docs/
 
 ## Project docs
 
-- [Requirements.md](Requirements.md) — product scope and rules
-- [Decision-Log.md](Decision-Log.md) — approved/confirmed/derived design decisions with reasons
-- [docs/Security_issues.md](docs/Security_issues.md) — risk register and dependency CVE audit
-- [docs/Stress-Testing.md](docs/Stress-Testing.md) + [docs/Stress-Test-Report.md](docs/Stress-Test-Report.md) — concurrency verification
-- [docs/Implementation.md](docs/Implementation.md) — sprint plan (real payment provider and cloud deployment are the remaining sprints)
+- [Requirements.md](docs/requirements/Requirements.md) — product scope and rules
+- [Decision-Log.md](docs/decisions/Decision-Log.md) — approved/confirmed/derived design decisions with reasons
+- [docs/security/Security_issues.md](docs/security/Security_issues.md) — risk register and dependency CVE audit
+- [docs/testing/Stress-Testing.md](docs/testing/Stress-Testing.md) + [docs/testing/Stress-Test-Report.md](docs/testing/Stress-Test-Report.md) — concurrency verification
+- [docs/planning/Implementation.md](docs/planning/Implementation.md) — sprint plan (real payment provider and cloud deployment are the remaining sprints)
 
 ## Notes
 

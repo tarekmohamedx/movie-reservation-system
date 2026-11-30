@@ -444,7 +444,7 @@ to local dev origins (`localhost:5173`, `127.0.0.1:5173`, `localhost:4173`,
 `MovieReservationSystemStress`, and starts the API on port `5055`. The runner drops
 and recreates that database by default (unless `-KeepDatabase`), so the normal
 `MovieReservationSystem` smoke data is never opened or modified. See
-`docs/Stress-Testing.md`.
+`docs/testing/Stress-Testing.md`.
 
 **Q45.** Exactly **1 success**, **49 × `409`**, and **0 other** statuses, with one
 active reservation left. The filtered unique index
@@ -456,4 +456,4 @@ catches the duplicate-key violation and returns `409` with `takenSeatIds` /
 released.” The reservation becomes **`Expired`**, its `ReservationSeat` rows get
 `ReleasedAt`, and a `BookingAttempt(PendingExpired)` row is recorded — no payment is
 confirmed. The `PendingExpiryWorker` polls every 5 seconds; in the recorded run it
-expired an untouched hold in **4.74 s**. See `docs/Stress-Test-Report.md`.
+expired an untouched hold in **4.74 s**. See `docs/testing/Stress-Test-Report.md`.

@@ -85,7 +85,7 @@ and deployment (Sprint 17) remain gated on human decisions. Planning is closed;
   row labels A–Z, labels `A1..E4` (C14).
 - Movies: create from TMDB id or search by name, admin-supplied fields override TMDB (C16),
   availability windows required (C17), soft delete (C22).
-- NuGet audit warnings fixed (see `docs/Security_issues.md`): Microsoft.OpenApi 2.0.0 → 2.7.5,
+- NuGet audit warnings fixed (see `docs/security/Security_issues.md`): Microsoft.OpenApi 2.0.0 → 2.7.5,
   System.Security.Cryptography.Pkcs/Xml 9.0.4/9.0.0 → 9.0.23. Build is now 0 warnings.
 
 **Sprint 14 — Docker + config hygiene (D25)**
@@ -98,7 +98,7 @@ and deployment (Sprint 17) remain gated on human decisions. Planning is closed;
   `expired-hold.ps1` against isolated LocalDB `MovieReservationSystemStress`.
 - All five scenarios passed (1 winner per contested seat, no partial bookings, safe
   expiry/charge race, idempotent webhook replay, 600-request burst with 0 errors).
-  Runbook `docs/Stress-Testing.md`; results `docs/Stress-Test-Report.md`.
+  Runbook `docs/testing/Stress-Testing.md`; results `docs/testing/Stress-Test-Report.md`.
 
 ### Endpoints available
 
@@ -233,17 +233,17 @@ and deployment (Sprint 17) remain gated on human decisions. Planning is closed;
   50 users) + `tests/stress/run-stress.ps1` against an isolated LocalDB database
   `MovieReservationSystemStress` (dropped/recreated per run). Scenarios: same-seat
   race, overlapping multi-seat race, stale charge + worker expiry, 100× webhook replay,
-  and a 600-request browse/seat burst. Runbook in `docs/Stress-Testing.md`; results in
-  `docs/Stress-Test-Report.md`. Thresholds are test criteria, not business rules.
+  and a 600-request browse/seat burst. Runbook in `docs/testing/Stress-Testing.md`; results in
+  `docs/testing/Stress-Test-Report.md`. Thresholds are test criteria, not business rules.
 
 ## Known issues / open items
 
 1. Deferred by decision: U4 money rounding (design), U8 reversal/dispute edge cases and
    U10 phase-2 payment gateway (implementation). Phase-1 refunds are recorded as status
    only; no external money movement.
-2. `docs/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–14 were verified by the
-   smoke tests above, and Sprint 15 has its own suite/report (`docs/Stress-Testing.md`,
-   `docs/Stress-Test-Report.md`).
+2. `docs/testing/Test_scenarios.md` still covers Sprint 1 only; Sprints 3–14 were verified by the
+   smoke tests above, and Sprint 15 has its own suite/report (`docs/testing/Stress-Testing.md`,
+   `docs/testing/Stress-Test-Report.md`).
 3. EF Core emits a runtime `MultipleCollectionIncludeWarning` when projecting movies with
    genres, availabilities and showtimes; it is a performance hint, not a build warning.
 4. Dev LocalDB now contains smoke-test data: cinema `Cairo Festival City` (and `Maadi Mall`),
@@ -265,7 +265,7 @@ and deployment (Sprint 17) remain gated on human decisions. Planning is closed;
 
 Backend Phase 1 complete (Sprints 1–8). **All Sprint 13 work done** (gateway adapter +
 sandbox charge/webhook, dispute open/resolve, admin seat-map) and the **whole frontend
-refreshed to `docs/DESIGN-minimax.md`** with user payment and admin payments/seat-map
+refreshed to `docs/design/DESIGN-minimax.md`** with user payment and admin payments/seat-map
 pages. A1–A4, C1–C37 and U1–U14 are unchanged; U10 real-provider choice and U8
 chargeback/reversal handling remain open human decisions. All 13 sprints complete,
 committed (`c7bcb51`) and pushed to `origin/master`.
@@ -275,6 +275,6 @@ compose stack, multi-stage images, `.env`/`.env.example`, and configurable CORS.
 container run is **pending a Docker Desktop install** (see Known issues #6). Sprint 15
 (concurrency/stress suite) is **implemented 2026-11-30** as D26 — all five scenarios
 passed against the isolated `MovieReservationSystemStress` database (see
-`docs/Stress-Test-Report.md`). Sprints 16–17 remain planned: (16) real payment provider
+`docs/testing/Stress-Test-Report.md`). Sprints 16–17 remain planned: (16) real payment provider
 **gated on U10/U8**, (17) cloud deployment **gated on target/domain/TLS/notification
 decisions**. No business rules or decision statuses changed.

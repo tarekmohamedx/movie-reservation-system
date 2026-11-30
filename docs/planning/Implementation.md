@@ -343,7 +343,7 @@ adapter with a deterministic local `SandboxPaymentGateway`, user-facing
 `POST /payments/{reservationId}/charge`, secret-validated gateway webhook, payment
 dispute open/resolve/list endpoints, and `GET /showtimes/{id}/seat-map` for admins.
 The real provider choice (U10) and chargeback/reversal handling (U8) remain open human
-decisions. The whole frontend was refreshed to `docs/DESIGN-minimax.md` tokens — shared
+decisions. The whole frontend was refreshed to `docs/design/DESIGN-minimax.md` tokens — shared
 UI primitives, consistent typography/spacing/cards/pills/tables across public and admin
 surfaces, user payment flow, admin payments + seat-map pages. No niche controls or
 decorative imagery were added.
@@ -439,8 +439,8 @@ installed on this machine).** No human business-rule decision blocked this sprin
 ### Sprint 15 — Concurrency & stress test suite — 4–6h
 
 **Status: implemented 2026-11-30 as D26. All five scenarios passed; results in
-[`Stress-Test-Report.md`](Stress-Test-Report.md), process/runbook in
-[`Stress-Testing.md`](Stress-Testing.md).**
+[`Stress-Test-Report.md`](../testing/Stress-Test-Report.md), process/runbook in
+[`Stress-Testing.md`](../testing/Stress-Testing.md).**
 
 - **Goal:** prove A1–A4 (no double-booking, multi-seat atomicity, unique seat
   ownership) and the C26 expiry/payment race before live money is involved.
@@ -450,7 +450,7 @@ installed on this machine).** No human business-rule decision blocked this sprin
     `MovieReservationSystemStress`, builds the API and harness, starts the API on
     port 5055, runs the suite, stops the API.
   - `tests/stress/expired-hold.ps1` — scenario 3 (stale charge + worker expiry).
-  - `docs/Stress-Testing.md` (runbook) and `docs/Stress-Test-Report.md` (results).
+  - `docs/testing/Stress-Testing.md` (runbook) and `docs/testing/Stress-Test-Report.md` (results).
 - **Scenarios and recorded results (50 users, 60-seat hall):**
   1. Same-seat race → **1 success, 49 × `409`, 0 other**; one active reservation.
   2. Overlapping multi-seat pairs → **1 success, 49 × `409`**; winner holds both
@@ -464,7 +464,7 @@ installed on this machine).** No human business-rule decision blocked this sprin
 - **Definition of Done:** scripts committed and runnable against an isolated LocalDB
   database (the Docker-stack run is still pending Sprint 14's Docker install); zero
   double-bookings and zero partial reservations reported; results recorded in
-  `docs/Stress-Test-Report.md`.
+  `docs/testing/Stress-Test-Report.md`.
 - **Gate:** the numeric pass thresholds and the tool choice are **proposed acceptance
   criteria** — used for this run but not adopted as existing requirements. Confirm or
   change them as human acceptance criteria.

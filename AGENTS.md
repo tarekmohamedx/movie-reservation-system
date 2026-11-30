@@ -17,8 +17,8 @@ reversals remain open human decisions.
 
 **Phase 3 in progress:** Sprint 14 (Docker + config hygiene, D25) is implemented but its
 container run is pending a Docker Desktop install. Sprint 15 (concurrency/stress suite,
-D26) is implemented — runbook in `docs/Stress-Testing.md`, results in
-`docs/Stress-Test-Report.md`. Sprints 16–17 remain planned in `docs/Implementation.md` —
+D26) is implemented — runbook in `docs/testing/Stress-Testing.md`, results in
+`docs/testing/Stress-Test-Report.md`. Sprints 16–17 remain planned in `docs/planning/Implementation.md` —
 real payment provider (gated on U10/U8), cloud deployment (gated on
 target/domain/TLS/notification decisions). No business rules or decision statuses are
 changed by the plan.
@@ -27,10 +27,10 @@ changed by the plan.
 
 - Do NOT implement features, write application source code, initialize the application,
   or install packages — unless explicitly instructed otherwise by a human.
-- Always review `Requirements.md` and `Decision-Log.md` before proposing changes.
+- Always review `docs/requirements/Requirements.md` and `docs/decisions/Decision-Log.md` before proposing changes.
 - Ask for explicit human approval before changing approved decisions (A1–A4) or
   confirmed rules (C1–C13).
-- Preserve the statuses in `Decision-Log.md`: confirmed (C1–C13), derived (D1–D9),
+- Preserve the statuses in `docs/decisions/Decision-Log.md`: confirmed (C1–C13), derived (D1–D9),
   approved (A1–A4), open (U1–U6). Never silently turn an open decision into an
   approved or confirmed one — propose it as a change request instead.
-- Report contradictions and gaps (see Requirements.md) instead of inventing requirements.
+- Report contradictions and gaps (see docs/requirements/Requirements.md) instead of inventing requirements.

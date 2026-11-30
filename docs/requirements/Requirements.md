@@ -8,7 +8,7 @@ and reservations, and generate reports.
 
 Sources (confirmed):
 - Roadmap: https://roadmap.sh/projects/movie-reservation-system
-- User-provided: `movie_reservation_requirements.md` (PDF converted to Markdown)
+- User-provided: `docs/requirements/movie_reservation_requirements.md` (PDF converted to Markdown)
 
 Key human decisions recorded in Decision-Log.md (version 4 — point 4 answers).
 
