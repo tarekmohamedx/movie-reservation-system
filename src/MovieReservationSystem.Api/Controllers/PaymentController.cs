@@ -478,6 +478,16 @@ public class PaymentController : ControllerBase
         if (string.IsNullOrEmpty(intentId) || !Guid.TryParse(reservationRef, out var reservationId))
             return Ok(new { status = "ignored" });
 
+        if (root.TryGetProperty("livemode", out var live) && live.GetBoolean())
+            return BadRequest(new { error = "Live events are not allowed." });
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        // Serialize all webhook deliveries for this reservation before checking the receipt.
+        var locked = await _db.Reservations
+            .FromSqlInterpolated($"SELECT * FROM Reservations WITH (UPDLOCK, HOLDLOCK) WHERE Id = {reservationId}")
+            .AsNoTracking().FirstOrDefaultAsync(ct);
+        if (locked is null) return Ok(new { status = "noop" });
+
         if (await _db.Payments.AnyAsync(p => p.GatewayPaymentId == intentId, ct))
             return Ok(new { status = "duplicate" });
 
@@ -493,7 +503,9 @@ public class PaymentController : ControllerBase
         var currency = (session.TryGetProperty("currency", out var cur) ? cur.GetString() : null)
             ?.ToUpperInvariant() ?? reservation.Showtime.Currency;
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        if (paidAmount != reservation.Seats.Sum(s => s.PriceLocked)
+            || currency != reservation.Showtime.Currency.ToUpperInvariant())
+            return BadRequest(new { error = "Payment amount or currency does not match the reservation." });
         var now = DateTime.UtcNow;
         var updated = await _db.Reservations
             .Where(r => r.Id == reservationId && r.Status == ReservationStatus.Pending && r.ExpiresAt > now)
@@ -502,8 +514,9 @@ public class PaymentController : ControllerBase
         if (updated == 0)
         {
             // Paid after the hold lapsed (or reservation no longer pending): give the money back.
-            await tx.RollbackAsync(ct);
             var refund = await _stripe.RefundAsync(intentId, ct);
+            if (!refund.Success)
+                return StatusCode(500, new { error = "Automatic test refund failed; retry delivery." });
             _db.Payments.Add(new Payment
             {
                 ReservationId = reservationId,
@@ -522,6 +535,7 @@ public class PaymentController : ControllerBase
                 ReceivedAt = now
             });
             await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Ok(new { status = "refunded" });
         }
 
@@ -592,6 +606,8 @@ public class PaymentController : ControllerBase
                 var detail = "Gateway refund failed: " + (refund.FailureReason ?? "unknown error");
                 payment.Note = Truncate(
                     string.IsNullOrWhiteSpace(payment.Note) ? detail : payment.Note + "; " + detail, 500);
+                await _db.SaveChangesAsync(ct);
+                return StatusCode(502, new { error = "Refund failed. Payment was not marked refunded." });
             }
 
             payment.IsRefunded = true;

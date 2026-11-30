@@ -32,7 +32,7 @@ export function MyReservationsPage() {
       setNotice('Payment cancelled. Your seats stay held until the hold expires.');
       return;
     }
-    setNotice('Payment received. Confirming your reservation…');
+    setNotice('Returned from checkout. Checking payment confirmation…');
     let tries = 0;
     const timer = window.setInterval(() => {
       tries += 1;
@@ -44,7 +44,7 @@ export function MyReservationsPage() {
             setNotice('Payment confirmed. Your tickets are booked.');
             window.clearInterval(timer);
           } else if (tries >= 10) {
-            setNotice('Payment received. Confirmation is taking longer than usual; refresh in a moment.');
+            setNotice('Payment is not confirmed yet. Refresh to check the reservation status.');
             window.clearInterval(timer);
           }
         })

@@ -47,6 +47,7 @@ public sealed class StripeClient
         var form = new List<KeyValuePair<string, string>>
         {
             new("mode", "payment"),
+            new("payment_method_types[0]", "card"),
             new("client_reference_id", r.ReservationId.ToString()),
             new("success_url", r.SuccessUrl),
             new("cancel_url", r.CancelUrl),
@@ -64,7 +65,7 @@ public sealed class StripeClient
         using var req = NewRequest(HttpMethod.Post, "v1/checkout/sessions", form);
         // One session per reservation and amount: a repeated click reuses Stripe's result.
         req.Headers.Add("Idempotency-Key",
-            $"checkout-{r.ReservationId}-{ToMinorUnits(r.Amount)}-{DateTime.UtcNow:yyyyMMddHHmm}");
+            $"checkout-{r.ReservationId}-{ToMinorUnits(r.Amount)}");
         using var resp = await _http.SendAsync(req, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
         if (!resp.IsSuccessStatusCode)
@@ -113,6 +114,7 @@ public sealed class StripeClient
         }
         if (timestamp is null || signatures.Count == 0) return false;
         if (!long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var ts)) return false;
+        if (ts < 0 || ts > 253402300799) return false;
         if (Math.Abs((now - DateTimeOffset.FromUnixTimeSeconds(ts)).TotalSeconds) > tolerance.TotalSeconds)
             return false;
 
@@ -131,6 +133,7 @@ public sealed class StripeClient
     private HttpRequestMessage NewRequest(
         HttpMethod method, string path, IEnumerable<KeyValuePair<string, string>> form)
     {
+        if (!IsTestKey) throw new InvalidOperationException("Only Stripe test keys are allowed.");
         var req = new HttpRequestMessage(method, path) { Content = new FormUrlEncodedContent(form) };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
         return req;
