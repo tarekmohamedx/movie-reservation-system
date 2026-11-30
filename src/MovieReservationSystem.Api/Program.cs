@@ -141,3 +141,4 @@ app.MapGet("/tmdb/movies/{id:int}", async (int id, TmdbClient client, Cancellati
 });
 
 app.Run();
+public partial class Program { }

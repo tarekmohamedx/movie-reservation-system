@@ -3,4 +3,5 @@
   <Project Path="MovieReservationSystem.Core/MovieReservationSystem.Core.csproj" />
   <Project Path="MovieReservationSystem.Infrastructure/MovieReservationSystem.Infrastructure.csproj" />
   <Project Path="../tests/MovieReservationSystem.Core.Tests/MovieReservationSystem.Core.Tests.csproj" />
+  <Project Path="../tests/MovieReservationSystem.IntegrationTests/MovieReservationSystem.IntegrationTests.csproj" />
 </Solution>
