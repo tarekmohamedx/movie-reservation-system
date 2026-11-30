@@ -7,7 +7,7 @@ export function Layout() {
   return (
     <div className="app">
       <header className="app-header">
-        <Link to="/" className="brand">Movie Reservation<span className="brand-dot">.</span></Link>
+        <Link to="/" className="brand"><span className="brand-mark">▶</span> Movie Reservation<span className="brand-dot">.</span></Link>
         <nav>
           <Link to="/">Movies</Link>
           {isAuthenticated && <Link to="/reservations">My Reservations</Link>}

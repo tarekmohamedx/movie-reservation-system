@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 /** Consistent page intro: eyebrow + 40px heading + 18px subtitle + optional actions. */
 export function PageHeader({ eyebrow, title, subtitle, actions }: {
@@ -88,4 +88,29 @@ export function reservationTone(status: number): 'success' | 'info' | 'neutral' 
   if (status === 1) return 'success';
   if (status === 0) return 'info';
   return 'neutral';
+}
+
+
+/** Live mm:ss countdown to an ISO expiry time (used for the 10-minute seat hold). */
+export function HoldCountdown({ expiresAt, onExpire }: { expiresAt: string; onExpire?: () => void }) {
+  const target = new Date(expiresAt).getTime();
+  const [left, setLeft] = useState(() => Math.max(0, target - Date.now()));
+  useEffect(() => {
+    const t = setInterval(() => {
+      const l = Math.max(0, target - Date.now());
+      setLeft(l);
+      if (l === 0) { clearInterval(t); onExpire?.(); }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [target, onExpire]);
+  const total = Math.ceil(left / 1000);
+  const mm = String(Math.floor(total / 60)).padStart(2, '0');
+  const ss = String(total % 60).padStart(2, '0');
+  const pct = Math.min(100, (left / (10 * 60 * 1000)) * 100);
+  return (
+    <div className={`hold-countdown${total <= 120 ? ' urgent' : ''}`} role="timer" aria-label="Time left to pay">
+      <div className="hold-time"><span className="hold-label">Seats held for</span><strong>{mm}:{ss}</strong></div>
+      <div className="hold-bar"><div className="hold-bar-fill" style={{ width: `${pct}%` }} /></div>
+    </div>
+  );
 }
