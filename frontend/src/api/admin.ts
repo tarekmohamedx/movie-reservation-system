@@ -65,7 +65,7 @@ export async function updateMovie(id: string, payload: Record<string, unknown>):
 export async function deleteMovie(id: string): Promise<void> {
   await api.delete(`/movies/${id}`);
 }
-export async function searchTmdb(query: string): Promise<{ tmdbId: number; title: string; releaseDate: string | null; runtimeMinutes: number | null; posterUrl: string; genreIds: number[] }[]> {
+export async function searchTmdb(query: string): Promise<{ tmdbId: number; title: string; releaseDate: string | null; runtimeMinutes: number | null; posterUrl: string; genreIds: number[]; overview?: string | null }[]> {
   const { data } = await api.get('/movies/tmdb/search', { params: { query } });
   return data;
 }
