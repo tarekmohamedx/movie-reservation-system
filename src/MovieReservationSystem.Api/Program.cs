@@ -64,9 +64,17 @@ builder.Services.AddHttpClient<TmdbClient>();
 builder.Services.AddScoped<SeedAdminService>();
 builder.Services.AddScoped<NotificationOutboxService>();
 builder.Services.Configure<PaymentGatewayOptions>(builder.Configuration.GetSection("PaymentGateway"));
+builder.Services.Configure<StripeOptions>(builder.Configuration.GetSection("Stripe"));
+builder.Services.AddHttpClient<StripeClient>((sp, http) => { })
+    .AddTypedClient((http, sp) =>
+        new StripeClient(http, sp.GetRequiredService<IOptions<StripeOptions>>().Value.SecretKey));
 builder.Services.AddScoped<IPaymentGateway>(sp =>
-    new SandboxPaymentGateway(
-        sp.GetRequiredService<IOptions<PaymentGatewayOptions>>().Value.ForceDeclinePrefix));
+{
+    var gw = sp.GetRequiredService<IOptions<PaymentGatewayOptions>>().Value;
+    return string.Equals(gw.Provider, "Stripe", StringComparison.OrdinalIgnoreCase)
+        ? new StripePaymentGateway(sp.GetRequiredService<StripeClient>())
+        : new SandboxPaymentGateway(gw.ForceDeclinePrefix);
+});
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<EmailSender>();
 builder.Services.AddHostedService<PendingExpiryWorker>();

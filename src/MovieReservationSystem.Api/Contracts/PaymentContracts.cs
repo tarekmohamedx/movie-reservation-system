@@ -63,3 +63,6 @@ public record PaymentDisputeItem(
     DateTime? ResolvedAt,
     bool IsRefunded,
     string? GatewayPaymentId);
+
+/// <summary>Sprint 16: Stripe Checkout redirect target for a pending reservation.</summary>
+public record CheckoutSessionResponse(Guid ReservationId, string SessionId, string Url);
