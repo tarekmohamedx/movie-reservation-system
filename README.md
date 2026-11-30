@@ -30,6 +30,7 @@ src/
 frontend/                                # React + Vite SPA
 tests/
   MovieReservationSystem.Core.Tests/     # xUnit tests for the business rules
+  MovieReservationSystem.IntegrationTests/ # API + real SQL Server (Docker): double booking, payment webhook
   StressHarness/ + stress/               # Concurrency stress suite
 docs/                                    # requirements/, decisions/, planning/, testing/, security/, design/
 ```
@@ -62,7 +63,8 @@ Required configuration (see [.env.example](.env.example)): SQL Server password, 
 ## Tests
 
 ```bash
-dotnet test                                  # unit tests for the Core business rules
+dotnet test tests/MovieReservationSystem.Core.Tests          # unit tests for the Core business rules
+dotnet test tests/MovieReservationSystem.IntegrationTests    # integration tests (needs Docker running)
 powershell tests/stress/run-stress.ps1       # full concurrency suite (see docs/testing/Stress-Testing.md)
 ```
 
