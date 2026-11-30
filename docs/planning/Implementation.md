@@ -503,6 +503,23 @@ are chosen.**
   environment, and rollback is documented.
 - **Out of scope:** auto-scaling policies, CDN edge caching, multi-region.
 
+### Unnumbered work, 2026-11-30 — Integration tests and UI polish
+
+**Status: done 2026-11-30.** Done between Sprint 15 and the gated Sprint 16, so it
+does not use a sprint number (Sprint 16 stays "Real payment provider"). Frontend and
+test work only, apart from one additive API field (below). No A/C/U decision changes.
+
+- **Integration tests:** `tests/MovieReservationSystem.IntegrationTests` runs 8 API tests
+  against a real SQL Server in Docker (double booking, payment webhook idempotency).
+  Run with `dotnet test tests/MovieReservationSystem.IntegrationTests` (Docker must be running).
+- **UI:** dark cinema theme; seat page rebuilt as a seat map (screen, rows, aisle, taken and
+  selected seats) with a booking summary; My Reservations shows a live countdown for the
+  10-minute hold.
+- **Admin TMDB picker:** poster cards with year and overview; the form sends `tmdbId` so the
+  API fills duration and genres (TMDB search results do not include runtime). The search
+  endpoint gained an optional `Overview` field in `TmdbCandidate`.
+- **Out of scope:** payment provider (Sprint 16), deployment (Sprint 17).
+
 ### Approval required
 
 Sprints 14 and 15 need only the normal per-sprint go-ahead. Sprint 16 must not
