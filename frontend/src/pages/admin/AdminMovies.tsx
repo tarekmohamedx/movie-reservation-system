@@ -17,7 +17,11 @@ export function AdminMovies() {
   const [availFrom, setAvailFrom] = useState('');
   const [availUntil, setAvailUntil] = useState('');
   const [tmdbQuery, setTmdbQuery] = useState('');
-  const [tmdbResults, setTmdbResults] = useState<{ tmdbId: number; title: string; runtimeMinutes: number | null; posterUrl: string }[]>([]);
+  type TmdbResult = { tmdbId: number; title: string; releaseDate: string | null; runtimeMinutes: number | null; posterUrl: string; overview?: string | null };
+  const [tmdbResults, setTmdbResults] = useState<TmdbResult[]>([]);
+  const [tmdbSearched, setTmdbSearched] = useState(false);
+  const [tmdbBusy, setTmdbBusy] = useState(false);
+  const [picked, setPicked] = useState<TmdbResult | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -31,28 +35,37 @@ export function AdminMovies() {
   const handleTmdbSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tmdbQuery.trim()) return;
+    setTmdbBusy(true);
     try {
       const r = await searchTmdb(tmdbQuery.trim());
-      setTmdbResults(r.map((x) => ({ tmdbId: x.tmdbId, title: x.title, runtimeMinutes: x.runtimeMinutes, posterUrl: x.posterUrl })));
+      setTmdbResults(r.slice(0, 12));
+      setTmdbSearched(true);
     } catch (err: unknown) { alert((err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Search failed.'); }
+    finally { setTmdbBusy(false); }
   };
 
-  const applyTmdb = (r: { tmdbId: number; title: string; runtimeMinutes: number | null; posterUrl: string }) => {
+  const applyTmdb = (r: TmdbResult) => {
+    setPicked(r);
     setTitle(r.title);
-    if (r.runtimeMinutes) setDuration(String(r.runtimeMinutes));
+    setDuration(r.runtimeMinutes ? String(r.runtimeMinutes) : '');
     setPosterUrl(r.posterUrl);
-    setTmdbResults([]);
+    setDescription(r.overview ?? '');
+    document.getElementById('add-movie')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  const clearPick = () => { setPicked(null); setTitle(''); setDuration(''); setPosterUrl(''); setDescription(''); };
+  const year = (d: string | null) => (d ? new Date(d).getFullYear() : '');
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
       await createMovie({
-        title, description, posterUrl, durationMinutes: parseInt(duration, 10),
+        tmdbId: picked?.tmdbId,
+        title, description, posterUrl, durationMinutes: duration ? parseInt(duration, 10) : undefined,
+        releaseDate: picked?.releaseDate ?? undefined,
         availability: [{ cinemaId, availableFrom: new Date(availFrom).toISOString(), availableUntil: new Date(availUntil).toISOString() }],
       });
-      setTitle(''); setDescription(''); setPosterUrl(''); setDuration(''); setAvailFrom(''); setAvailUntil('');
+      setTitle(''); setDescription(''); setPosterUrl(''); setDuration(''); setAvailFrom(''); setAvailUntil(''); setPicked(null); setTmdbResults([]); setTmdbSearched(false);
       load();
     } catch (err: unknown) { setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? 'Create failed.'); }
   };
@@ -72,19 +85,39 @@ export function AdminMovies() {
           <div className="field"><label htmlFor="tmdb-q">Search</label><input id="tmdb-q" className="input" value={tmdbQuery} onChange={(e) => setTmdbQuery(e.target.value)} placeholder="e.g. Fight Club" /></div>
           <div style={{ alignSelf: 'end' }}><button className="btn btn-secondary" type="submit">Search TMDB</button></div>
         </form>
+        {tmdbBusy && <p className="muted" style={{ marginTop: 'var(--space-md)' }}>Searching…</p>}
+        {tmdbSearched && !tmdbBusy && tmdbResults.length === 0 && <p className="muted" style={{ marginTop: 'var(--space-md)' }}>No results. Try another title.</p>}
         {tmdbResults.length > 0 && (
-          <div className="admin-actions" style={{ marginTop: 'var(--space-md)' }}>
+          <div className="tmdb-grid">
             {tmdbResults.map((r) => (
-              <button key={r.tmdbId} className="btn btn-tertiary btn-sm" onClick={() => applyTmdb(r)}>{r.title}</button>
+              <button type="button" key={r.tmdbId} className={`tmdb-card${picked?.tmdbId === r.tmdbId ? ' picked' : ''}`} onClick={() => applyTmdb(r)}>
+                {r.posterUrl ? <img src={r.posterUrl} alt="" loading="lazy" /> : <div className="tmdb-noposter">No poster</div>}
+                <div className="tmdb-info">
+                  <strong>{r.title}</strong>
+                  <span className="tmdb-year">{year(r.releaseDate)}</span>
+                  {r.overview && <p>{r.overview}</p>}
+                </div>
+              </button>
             ))}
           </div>
         )}
       </FormCard>
 
+      <div id="add-movie" />
       <FormCard title="Add a movie">
+        {picked && (
+          <div className="picked-banner">
+            {picked.posterUrl && <img src={picked.posterUrl} alt="" />}
+            <div>
+              <strong>{picked.title} {year(picked.releaseDate) && `(${year(picked.releaseDate)})`}</strong>
+              <p className="muted">Details filled from TMDB. Duration {duration ? `${duration} min` : 'will be filled automatically on save'}. You can still edit any field.</p>
+            </div>
+            <button type="button" className="btn btn-tertiary btn-sm" onClick={clearPick}>Clear</button>
+          </div>
+        )}
         <form className="form-grid" onSubmit={handleCreate}>
           <div className="field"><label htmlFor="movie-title">Title</label><input id="movie-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} required /></div>
-          <div className="field"><label htmlFor="movie-duration">Duration (min)</label><input id="movie-duration" className="input" type="number" value={duration} onChange={(e) => setDuration(e.target.value)} required /></div>
+          <div className="field"><label htmlFor="movie-duration">Duration (min)</label><input id="movie-duration" className="input" type="number" value={duration} onChange={(e) => setDuration(e.target.value)} required={!picked} placeholder={picked ? 'Auto from TMDB' : ''} /></div>
           <div className="field"><label htmlFor="movie-poster">Poster URL</label><input id="movie-poster" className="input" value={posterUrl} onChange={(e) => setPosterUrl(e.target.value)} /></div>
           <div className="field"><label htmlFor="movie-cinema">Cinema</label>
             <select id="movie-cinema" className="input" value={cinemaId} onChange={(e) => setCinemaId(e.target.value)} required>

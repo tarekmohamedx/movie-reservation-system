@@ -100,7 +100,7 @@ public class MovieController : ControllerBase
         }
 
         var candidates = results.Select(r => new TmdbCandidate(
-            r.Id, r.Title, ParseDate(r.ReleaseDate), r.Runtime, _tmdb.PosterUrl(r.PosterPath), r.GenreIds));
+            r.Id, r.Title, ParseDate(r.ReleaseDate), r.Runtime, _tmdb.PosterUrl(r.PosterPath), r.GenreIds, r.Overview));
 
         return Ok(candidates);
     }

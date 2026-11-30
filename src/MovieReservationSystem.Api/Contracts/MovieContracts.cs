@@ -69,4 +69,5 @@ public record TmdbCandidate(
     DateTime? ReleaseDate,
     int? RuntimeMinutes,
     string PosterUrl,
-    List<int> GenreIds);
+    List<int> GenreIds,
+    string? Overview = null);
