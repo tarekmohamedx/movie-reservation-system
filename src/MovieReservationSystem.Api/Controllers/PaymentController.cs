@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +8,7 @@ using MovieReservationSystem.Api.Configuration;
 using MovieReservationSystem.Api.Contracts;
 using MovieReservationSystem.Core.Entities;
 using MovieReservationSystem.Core.Services;
+using MovieReservationSystem.Infrastructure.Payments;
 using MovieReservationSystem.Infrastructure.Persistence;
 
 namespace MovieReservationSystem.Api.Controllers;
@@ -19,16 +21,25 @@ public class PaymentController : ControllerBase
     private readonly MovieReservationDbContext _db;
     private readonly IPaymentGateway _gateway;
     private readonly PaymentGatewayOptions _gatewayOptions;
+    private readonly StripeClient _stripe;
+    private readonly StripeOptions _stripeOptions;
 
     public PaymentController(
         MovieReservationDbContext db,
         IPaymentGateway gateway,
-        IOptions<PaymentGatewayOptions> gatewayOptions)
+        IOptions<PaymentGatewayOptions> gatewayOptions,
+        StripeClient stripe,
+        IOptions<StripeOptions> stripeOptions)
     {
         _db = db;
         _gateway = gateway;
         _gatewayOptions = gatewayOptions.Value;
+        _stripe = stripe;
+        _stripeOptions = stripeOptions.Value;
     }
+
+    private bool StripeEnabled =>
+        string.Equals(_gatewayOptions.Provider, "Stripe", StringComparison.OrdinalIgnoreCase);
 
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -186,6 +197,9 @@ public class PaymentController : ControllerBase
     public async Task<IActionResult> Charge(
         Guid reservationId, [FromBody] PaymentChargeRequest request, CancellationToken ct)
     {
+        if (StripeEnabled)
+            return BadRequest(new { error = "Card payments use Stripe Checkout. Call /payments/{id}/checkout." });
+
         var userId = CurrentUserId;
         var isAdmin = User.IsInRole("Admin");
 
@@ -373,6 +387,174 @@ public class PaymentController : ControllerBase
         return Ok(new { status = succeeded ? "confirmed" : "expired", paymentId = payment.Id });
     }
 
+    /// <summary>
+    /// Sprint 16: start a Stripe Checkout session (test mode) for a pending reservation.
+    /// The amount is the price locked into the seats (C29/D21), never client-supplied.
+    /// The reservation is only confirmed by the signed webhook, never by this call.
+    /// </summary>
+    [HttpPost("{reservationId:guid}/checkout")]
+    public async Task<IActionResult> Checkout(Guid reservationId, CancellationToken ct)
+    {
+        if (!StripeEnabled)
+            return BadRequest(new { error = "Stripe is not enabled. Use /payments/{id}/charge." });
+        if (!_stripe.IsTestKey)
+            return StatusCode(503, new { error = "Only Stripe test keys are allowed." });
+
+        var userId = CurrentUserId;
+        var isAdmin = User.IsInRole("Admin");
+        var reservation = await _db.Reservations
+            .AsNoTracking()
+            .Include(r => r.Showtime).ThenInclude(s => s.Movie)
+            .Include(r => r.Seats)
+            .Include(r => r.User)
+            .FirstOrDefaultAsync(r => r.Id == reservationId && (r.UserId == userId || isAdmin), ct);
+        if (reservation is null) return NotFound(new { error = "Reservation not found." });
+
+        var now = DateTime.UtcNow;
+        if (reservation.Status == ReservationStatus.Confirmed)
+            return Conflict(new { error = "Reservation is already confirmed." });
+        if (reservation.Status == ReservationStatus.Expired
+            || (reservation.Status == ReservationStatus.Pending
+                && !PaymentService.HoldStillValid(reservation.ExpiresAt, now)))
+        {
+            await ExpireIfPendingAsync(reservationId, now, ct);
+            return Conflict(new { error = "The 10-minute hold expired; seats were released." });
+        }
+        if (reservation.Status != ReservationStatus.Pending)
+            return Conflict(new { error = $"Cannot pay a {reservation.Status} reservation." });
+
+        var frontend = _stripeOptions.FrontendBaseUrl.TrimEnd('/');
+        if (string.IsNullOrEmpty(frontend))
+            return StatusCode(503, new { error = "Stripe:FrontendBaseUrl is not configured." });
+
+        var amount = reservation.Seats.Sum(s => s.PriceLocked);
+        var result = await _stripe.CreateCheckoutSessionAsync(
+            new StripeCheckoutRequest(
+                reservationId, amount, reservation.Showtime.Currency,
+                $"{reservation.Showtime.Movie.Title} tickets ({reservation.Seats.Count} seat(s))",
+                $"{frontend}/reservations?payment=success&reservation={reservationId}",
+                $"{frontend}/reservations?payment=cancelled&reservation={reservationId}",
+                reservation.User?.Email), ct);
+        if (!result.Success || result.Url is null || result.SessionId is null)
+            return StatusCode(502, new { error = "Could not start Stripe Checkout: " + result.Error });
+
+        return Ok(new CheckoutSessionResponse(reservationId, result.SessionId, result.Url));
+    }
+
+    /// <summary>
+    /// Sprint 16: Stripe webhook. The signature (Stripe-Signature, HMAC-SHA256 with the
+    /// endpoint signing secret) is verified over the raw body before anything is read.
+    /// checkout.session.completed with payment_status=paid confirms a still-valid hold;
+    /// if the hold already expired, the payment is refunded instead. Replays are no-ops.
+    /// </summary>
+    [HttpPost("stripe/webhook")]
+    [AllowAnonymous]
+    public async Task<IActionResult> StripeWebhook(CancellationToken ct)
+    {
+        if (!StripeEnabled || string.IsNullOrEmpty(_stripeOptions.WebhookSecret))
+            return NotFound();
+
+        string payload;
+        using (var reader = new StreamReader(Request.Body))
+            payload = await reader.ReadToEndAsync(ct);
+
+        if (!StripeClient.VerifySignature(
+                payload, Request.Headers["Stripe-Signature"].ToString(),
+                _stripeOptions.WebhookSecret, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5)))
+            return BadRequest(new { error = "Invalid Stripe signature." });
+
+        using var doc = JsonDocument.Parse(payload);
+        var root = doc.RootElement;
+        var type = root.GetProperty("type").GetString();
+        if (type != "checkout.session.completed" && type != "checkout.session.async_payment_succeeded")
+            return Ok(new { status = "ignored" });
+
+        var session = root.GetProperty("data").GetProperty("object");
+        if (!string.Equals(session.GetProperty("payment_status").GetString(), "paid", StringComparison.Ordinal))
+            return Ok(new { status = "ignored" });
+
+        var intentId = session.TryGetProperty("payment_intent", out var pi) ? pi.GetString() : null;
+        var reservationRef = session.TryGetProperty("client_reference_id", out var cr) ? cr.GetString() : null;
+        if (string.IsNullOrEmpty(intentId) || !Guid.TryParse(reservationRef, out var reservationId))
+            return Ok(new { status = "ignored" });
+
+        if (root.TryGetProperty("livemode", out var live) && live.GetBoolean())
+            return BadRequest(new { error = "Live events are not allowed." });
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        // Serialize all webhook deliveries for this reservation before checking the receipt.
+        var locked = await _db.Reservations
+            .FromSqlInterpolated($"SELECT * FROM Reservations WITH (UPDLOCK, HOLDLOCK) WHERE Id = {reservationId}")
+            .AsNoTracking().FirstOrDefaultAsync(ct);
+        if (locked is null) return Ok(new { status = "noop" });
+
+        if (await _db.Payments.AnyAsync(p => p.GatewayPaymentId == intentId, ct))
+            return Ok(new { status = "duplicate" });
+
+        var reservation = await _db.Reservations
+            .Include(r => r.Seats)
+            .Include(r => r.Showtime)
+            .FirstOrDefaultAsync(r => r.Id == reservationId, ct);
+        if (reservation is null) return Ok(new { status = "noop" });
+
+        var paidAmount = session.TryGetProperty("amount_total", out var at) && at.TryGetInt64(out var minor)
+            ? minor / 100m
+            : reservation.Seats.Sum(s => s.PriceLocked);
+        var currency = (session.TryGetProperty("currency", out var cur) ? cur.GetString() : null)
+            ?.ToUpperInvariant() ?? reservation.Showtime.Currency;
+
+        if (paidAmount != reservation.Seats.Sum(s => s.PriceLocked)
+            || currency != reservation.Showtime.Currency.ToUpperInvariant())
+            return BadRequest(new { error = "Payment amount or currency does not match the reservation." });
+        var now = DateTime.UtcNow;
+        var updated = await _db.Reservations
+            .Where(r => r.Id == reservationId && r.Status == ReservationStatus.Pending && r.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Confirmed), ct);
+
+        if (updated == 0)
+        {
+            // Paid after the hold lapsed (or reservation no longer pending): give the money back.
+            var refund = await _stripe.RefundAsync(intentId, ct);
+            if (!refund.Success)
+                return StatusCode(500, new { error = "Automatic test refund failed; retry delivery." });
+            _db.Payments.Add(new Payment
+            {
+                ReservationId = reservationId,
+                Amount = paidAmount,
+                Currency = currency,
+                Status = PaymentService.Failed,
+                ReceiptNumber = Truncate(intentId, 100),
+                GatewayPaymentId = intentId,
+                FailureReason = Truncate(refund.Success
+                    ? "Paid after the hold expired; refunded automatically."
+                    : "Paid after the hold expired; automatic refund failed: " + refund.FailureReason, 500),
+                IsRefunded = refund.Success,
+                RefundedAmount = refund.Success ? paidAmount : null,
+                RefundedAt = refund.Success ? now : null,
+                RefundReason = refund.Success ? "Hold expired before payment completed." : null,
+                ReceivedAt = now
+            });
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Ok(new { status = "refunded" });
+        }
+
+        _db.Payments.Add(new Payment
+        {
+            ReservationId = reservationId,
+            Amount = paidAmount,
+            Currency = currency,
+            Status = PaymentService.Received,
+            ReceiptNumber = Truncate(intentId, 100),
+            Note = "Stripe Checkout (test mode)",
+            GatewayPaymentId = intentId,
+            ReceivedAt = now
+        });
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Ok(new { status = "confirmed" });
+    }
+
     /// <summary>U8/D23: an admin opens a dispute on a received, non-refunded payment.</summary>
     [HttpPost("{paymentId:guid}/dispute")]
     [Authorize(Roles = "Admin")]
@@ -424,6 +606,8 @@ public class PaymentController : ControllerBase
                 var detail = "Gateway refund failed: " + (refund.FailureReason ?? "unknown error");
                 payment.Note = Truncate(
                     string.IsNullOrWhiteSpace(payment.Note) ? detail : payment.Note + "; " + detail, 500);
+                await _db.SaveChangesAsync(ct);
+                return StatusCode(502, new { error = "Refund failed. Payment was not marked refunded." });
             }
 
             payment.IsRefunded = true;

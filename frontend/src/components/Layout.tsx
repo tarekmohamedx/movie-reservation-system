@@ -6,6 +6,13 @@ export function Layout() {
 
   return (
     <div className="app">
+      {import.meta.env.VITE_DEMO_MODE === 'true' && (
+        <div className="demo-banner" role="note">
+          {import.meta.env.VITE_PAYMENT_PROVIDER === 'stripe'
+            ? 'Demo site: payments run in Stripe test mode (no real money; use test card 4242 4242 4242 4242). Data may be reset at any time.'
+            : 'Demo site: payments are simulated (no real money). Data may be reset at any time.'}
+        </div>
+      )}
       <header className="app-header">
         <Link to="/" className="brand"><span className="brand-mark">▶</span> Movie Reservation<span className="brand-dot">.</span></Link>
         <nav>

@@ -21,25 +21,39 @@ public class SeedAdminService
         _logger = logger;
     }
 
-    public async Task EnsureSeedAdminAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Creates the first admin when none exists. For a public deployment pass a username and
+    /// password (from configuration/env vars) so the well-known dev credentials are never used.
+    /// </summary>
+    public async Task EnsureSeedAdminAsync(
+        string? username = null, string? password = null, CancellationToken ct = default)
     {
         if (await _db.Users.AnyAsync(u => u.Role == Role.Admin, ct))
         {
             return;
         }
 
+        var useDevCredentials = string.IsNullOrWhiteSpace(password);
+        var adminUsername = string.IsNullOrWhiteSpace(username) ? DevUsername : username.Trim();
         var admin = new User
         {
-            Username = DevUsername,
+            Username = adminUsername,
             Email = DevEmail,
-            PasswordHash = PasswordHasher.Hash(DevPassword),
+            PasswordHash = PasswordHasher.Hash(useDevCredentials ? DevPassword : password!),
             Role = Role.Admin
         };
         _db.Users.Add(admin);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogWarning(
-            "DEV SEED ADMIN CREATED: username='{Username}' password='{Password}' — change these credentials before production use (C13).",
-            DevUsername, DevPassword);
+        if (useDevCredentials)
+        {
+            _logger.LogWarning(
+                "DEV SEED ADMIN CREATED: username='{Username}' password='{Password}' - change these credentials before production use (C13).",
+                DevUsername, DevPassword);
+        }
+        else
+        {
+            _logger.LogInformation("Seed admin '{Username}' created from configuration.", adminUsername);
+        }
     }
 }

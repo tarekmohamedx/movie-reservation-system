@@ -1,6 +1,20 @@
 # Movie Reservation System
 
-Backend system for a movie reservation service, built from the [roadmap.sh project brief](https://roadmap.sh/projects/movie-reservation-system). Users browse movies and showtimes, reserve seats, pay, and manage their reservations; admins manage movies, genres, cinemas, halls, showtimes, and reservations, and view reports.
+Full-stack movie reservation app, built from the [roadmap.sh project brief](https://roadmap.sh/projects/movie-reservation-system). Users browse movies and showtimes, reserve seats, pay, and manage their reservations; admins manage movies, genres, cinemas, halls, showtimes, and reservations, and view reports.
+
+## Live demo
+
+**[Open the app](https://theaterseat-demo.pages.dev)**
+
+Create a customer account, pick a showtime and seats, then pay in hosted Stripe Checkout.
+Payments are **test mode only**, no real money. Use card `4242 4242 4242 4242`, any future
+expiry date and any 3-digit CVC. A successful signed Stripe webhook confirms the booking.
+Use `4000 0000 0000 0002` to try a declined payment. After a decline, seats stay held for
+the rest of the original 10-minute window so another test card can be tried.
+
+The demo backend runs on MonsterASP.NET with SQL Server; the React frontend is on
+Cloudflare Pages. Free hosting may need a moment to wake up. Demo data may be reset.
+Do not enter real card details or reuse an important password.
 
 ## Stack
 
@@ -8,14 +22,14 @@ Backend system for a movie reservation service, built from the [roadmap.sh proje
 - **Frontend:** React 19, TypeScript, Vite (admin + booking UI)
 - **Auth:** JWT with role claims (user / admin)
 - **Infra:** Docker Compose (SQL Server + API + nginx), background hosted services
-- **External:** TMDB API (movie metadata), SMTP (email notifications)
+- **External:** Stripe Checkout (test mode), TMDB API (movie metadata), SMTP (email notifications)
 
 ## Highlights
 
 - **No double booking, enforced in the database.** A filtered unique index on `(SeatId, ShowtimeId) WHERE ReleasedAt IS NULL` makes seat ownership unique per showtime, so correctness does not depend on application code alone. Multi-seat bookings are all-or-nothing inside one transaction.
 - **Verified under contention.** A custom stress harness races 50 users against the same seat: exactly one winner, zero double bookings, zero partial reservations, and 100/100 duplicate payment webhooks handled idempotently. Numbers and runbook: [docs/testing/Stress-Test-Report.md](docs/testing/Stress-Test-Report.md).
 - **10-minute seat holds.** Seats are held as `Pending` at checkout; a background worker expires unpaid holds and releases the seats.
-- **Payment gateway adapter.** Sandbox gateway with charge + webhook flow, idempotent webhook processing, and dispute recording. The interface (`IPaymentGateway`) is ready for a real provider.
+- **Stripe Checkout in test mode.** Server-priced hosted checkout, signature/amount/currency validation, idempotent webhook confirmation and refunds for payments arriving after a hold expires. Live keys and live-mode events are rejected. The original sandbox gateway remains available as a configurable fallback.
 - **Outbox notifications.** Reschedule/cancellation emails are queued in an outbox table inside the causing transaction and drained by a background delivery worker via SMTP.
 - **Showtime scheduling rules.** Conflict detection per hall with mandatory breaks (10 min internal + 15 min post-show), availability windows per cinema, and automatic rescheduling of future showtimes when a movie's duration changes.
 - **Admin reporting.** Seats reserved/available, revenue (locked-in booking prices), and failed booking attempts with reasons.
@@ -60,6 +74,14 @@ Then `cd frontend && npm install && npm run dev`.
 
 Required configuration (see [.env.example](.env.example)): SQL Server password, JWT key, webhook secret. Optional: TMDB API key, SMTP settings (without SMTP, notifications stay Pending in the outbox for inspection).
 
+### Public demo (free hosting)
+
+The API + SQL Server can run on MonsterASP.NET's free plan with the frontend on Cloudflare Pages.
+Step by step, env vars and limitations: [docs/deployment/Deploy-MonsterASP.md](docs/deployment/Deploy-MonsterASP.md).
+Demo data script: `scripts/seed-demo.mjs`. Note: on the free plan the site sleeps when idle, so
+the first request can be slow. The live demo now uses Stripe Checkout in test mode.
+Current rollout details and safety limits: [Stripe demo deployment](docs/deployment/Stripe-Demo.md).
+
 ## Tests
 
 ```bash
@@ -75,7 +97,7 @@ powershell tests/stress/run-stress.ps1       # full concurrency suite (see docs/
 | Auth | `POST /account/signup`, `POST /account/login`, `POST /users/{id}/promote` |
 | Browse | `GET /movies?date=YYYY-MM-DD`, `GET /showtimes/{id}/seats` |
 | Reservations | `POST /reservations`, `GET /reservations`, `GET /reservations/{id}`, `DELETE /reservations/{id}` |
-| Payments | `POST /payments/{reservationId}/receive`, `POST /payments/{reservationId}/fail`, `POST /payments/gateway/webhook` |
+| Payments | `POST /payments/{reservationId}/checkout`, `POST /payments/stripe/webhook`, `POST /payments/{reservationId}/receive`, `POST /payments/{reservationId}/fail`, `POST /payments/gateway/webhook` |
 | Admin | CRUD for movies, genres, cinemas, halls, showtimes + `POST /showtimes/{id}/cancel`, `GET /reports/...` |
 
 ## Project docs
@@ -84,7 +106,7 @@ powershell tests/stress/run-stress.ps1       # full concurrency suite (see docs/
 - [Decision-Log.md](docs/decisions/Decision-Log.md) — approved/confirmed/derived design decisions with reasons
 - [docs/security/Security_issues.md](docs/security/Security_issues.md) — risk register and dependency CVE audit
 - [docs/testing/Stress-Testing.md](docs/testing/Stress-Testing.md) + [docs/testing/Stress-Test-Report.md](docs/testing/Stress-Test-Report.md) — concurrency verification
-- [docs/planning/Implementation.md](docs/planning/Implementation.md) — sprint plan (real payment provider and cloud deployment are the remaining sprints)
+- [docs/planning/Implementation.md](docs/planning/Implementation.md) — sprint plan and implementation history
 
 ## Notes
 

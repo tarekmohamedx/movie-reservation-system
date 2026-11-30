@@ -539,3 +539,6 @@ body {
 .picked-banner img { width: 48px; border-radius: var(--radius-sm); }
 .picked-banner > div { flex: 1; }
 .picked-banner p { margin: 2px 0 0; }
+
+/* Demo banner (public deployment) */
+.demo-banner { background: rgba(255, 85, 48, 0.14); color: #ffb4a3; border-bottom: 1px solid rgba(255, 85, 48, 0.35); text-align: center; font-size: 13px; padding: 6px var(--space-md); }
