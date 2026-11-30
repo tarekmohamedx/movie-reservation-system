@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { getSeats, type SeatInfo } from '../api/showtimes';
 import { createReservation } from '../api/reservations';
-import { PageHeader, StatCard } from '../components/ui';
+import { PageHeader } from '../components/ui';
 
 export function SeatSelectionPage() {
   const { showtimeId } = useParams<{ showtimeId: string }>();
@@ -71,54 +71,89 @@ export function SeatSelectionPage() {
   const selectedPrice = price !== null ? price * selected.size : null;
   const taken = capacity - available;
 
+  // Group seats into rows by the letter prefix of the label (A1 -> row A).
+  const rows = new Map<string, SeatInfo[]>();
+  for (const s of seats) {
+    const m = /^([A-Za-z]+)(\d+)$/.exec(s.label);
+    const row = m ? m[1].toUpperCase() : '?';
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row)!.push(s);
+  }
+  const num = (l: string) => parseInt(l.replace(/\D/g, ''), 10) || 0;
+  const rowList = Array.from(rows.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([row, list]) => [row, [...list].sort((a, b) => num(a.label) - num(b.label))] as const);
+  const selectedLabels = seats.filter((s) => selected.has(s.seatId)).map((s) => s.label);
+
   return (
     <div className="page">
       <PageHeader
         eyebrow="Checkout"
-        title="Select seats"
-        subtitle="Choose the seats you want, then confirm your hold. Payment comes next."
+        title="Select your seats"
+        subtitle="Tap the seats you want. Your seats are held for 10 minutes once you confirm."
       />
 
-      <div className="stat-row">
-        <StatCard label="Capacity" value={capacity} />
-        <StatCard label="Available" value={available} />
-        <StatCard label="Selected" value={selected.size} />
-        <StatCard
-          label="Total"
-          value={selectedPrice !== null ? `${selectedPrice} ${currency}` : '—'}
-          hint={selectedPrice === null ? 'Price shown on the movie page' : undefined}
-        />
-      </div>
-
-      <div className="card">
-        <div className="seat-grid" style={{ gridTemplateColumns: `repeat(8, 36px)` }}>
-          {seats.map((s) => (
-            <button
-              key={s.seatId}
-              className={`seat${selected.has(s.seatId) ? ' selected' : ''}${!s.isAvailable ? ' taken' : ''}`}
-              disabled={!s.isAvailable}
-              onClick={() => toggle(s)}
-              title={s.label}
-              aria-label={`Seat ${s.label}`}
-            >
-              {s.label}
-            </button>
-          ))}
+      <div className="seat-layout">
+        <div className="card seat-stage">
+          <div className="screen" aria-hidden="true"><span>SCREEN</span></div>
+          <div className="seat-map">
+            {rowList.map(([row, list]) => {
+              const mid = Math.ceil(list.length / 2);
+              return (
+                <div className="seat-row" key={row}>
+                  <span className="row-label">{row}</span>
+                  <div className="row-seats">
+                    {list.map((s, idx) => (
+                      <button
+                        key={s.seatId}
+                        className={`seat${selected.has(s.seatId) ? ' selected' : ''}${!s.isAvailable ? ' taken' : ''}${idx === mid ? ' aisle' : ''}`}
+                        disabled={!s.isAvailable}
+                        onClick={() => toggle(s)}
+                        title={s.label}
+                        aria-label={`Seat ${s.label}${!s.isAvailable ? ' (taken)' : ''}`}
+                        aria-pressed={selected.has(s.seatId)}
+                      >
+                        {num(s.label)}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="row-label">{row}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="seat-legend">
+            <span><i className="legend-swatch" /> Available</span>
+            <span><i className="legend-swatch selected" /> Selected</span>
+            <span><i className="legend-swatch taken" /> Taken ({taken})</span>
+          </div>
         </div>
-        <div className="seat-legend">
-          <span><i className="legend-swatch" /> Available</span>
-          <span><i className="legend-swatch selected" /> Selected</span>
-          <span><i className="legend-swatch taken" /> Taken ({taken})</span>
-        </div>
-      </div>
 
-      {error && <p className="error-text" style={{ marginTop: 'var(--space-lg)' }}>{error}</p>}
-
-      <div className="form-actions" style={{ marginTop: 'var(--space-xl)' }}>
-        <button className="btn btn-primary" onClick={handleBook} disabled={selected.size === 0 || submitting}>
-          {submitting ? 'Booking…' : `Book ${selected.size} seat${selected.size === 1 ? '' : 's'}`}
-        </button>
-        <button className="btn btn-secondary" onClick={() => navigate(-1)}>Back</button>
+        <aside className="card booking-summary">
+          <p className="eyebrow">Your booking</p>
+          <div className="summary-seats">
+            {selectedLabels.length === 0
+              ? <span className="muted">No seats selected yet</span>
+              : selectedLabels.map((l) => <span key={l} className="seat-chip">{l}</span>)}
+          </div>
+          <dl className="summary-lines">
+            <div><dt>Seats</dt><dd>{selected.size}</dd></div>
+            <div><dt>Available</dt><dd>{available} / {capacity}</dd></div>
+            {price !== null && <div><dt>Price per seat</dt><dd>{price} {currency}</dd></div>}
+            <div className="total-line">
+              <dt>Total</dt>
+              <dd>{selectedPrice !== null ? `${selectedPrice} ${currency}` : '\u2014'}</dd>
+            </div>
+          </dl>
+          <p className="hold-note">
+            <span className="hold-dot" /> Seats are held for 10 minutes after you confirm. Pay before the timer runs out.
+          </p>
+          {error && <p className="error-text">{error}</p>}
+          <button className="btn btn-primary btn-block" onClick={handleBook} disabled={selected.size === 0 || submitting}>
+            {submitting ? 'Booking\u2026' : selected.size ? `Hold ${selected.size} seat${selected.size === 1 ? '' : 's'}` : 'Select seats'}
+          </button>
+          <button className="btn btn-tertiary btn-block" onClick={() => navigate(-1)}>Back</button>
+        </aside>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listReservations, cancelReservation, STATUS_LABELS, type Reservation } from '../api/reservations';
 import { chargeReservation } from '../api/payments';
-import { PageHeader, StatusBadge, EmptyState, reservationTone } from '../components/ui';
+import { PageHeader, StatusBadge, EmptyState, HoldCountdown, reservationTone } from '../components/ui';
 
 export function MyReservationsPage() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -90,6 +90,7 @@ export function MyReservationsPage() {
                   <span className="muted"> · expires {new Date(r.expiresAt).toLocaleTimeString()}</span>
                 )}
               </div>
+              {r.status === 0 && r.expiresAt && <HoldCountdown expiresAt={r.expiresAt} onExpire={load} />}
               {(canCancel || r.status === 0) && (
                 <div className="card-actions">
                   {r.status === 0 && (
