@@ -95,6 +95,19 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Public deployments must not run with the repo's dev secrets (set Jwt__Key and
+// PaymentGateway__WebhookSecret as environment variables on the host).
+if (app.Environment.IsProduction())
+{
+    const string devJwtKey = "DEV_ONLY_CHANGE_ME_32_CHAR_MINIMUM_SECRET_KEY";
+    const string devWebhookSecret = "DEV_ONLY_CHANGE_ME_gateway_webhook_secret";
+    if (jwt.Key == devJwtKey)
+        throw new InvalidOperationException("Jwt:Key is still the development value. Set the Jwt__Key environment variable.");
+    var gatewaySecret = builder.Configuration["PaymentGateway:WebhookSecret"];
+    if (gatewaySecret == devWebhookSecret)
+        throw new InvalidOperationException("PaymentGateway:WebhookSecret is still the development value. Set PaymentGateway__WebhookSecret.");
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -117,7 +130,9 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<MovieReservationDbContext>();
     await db.Database.MigrateAsync();
     var seeder = scope.ServiceProvider.GetRequiredService<SeedAdminService>();
-    await seeder.EnsureSeedAdminAsync();
+    await seeder.EnsureSeedAdminAsync(
+        builder.Configuration["Seed:AdminUsername"],
+        builder.Configuration["Seed:AdminPassword"]);
 }
 
 app.MapControllers();

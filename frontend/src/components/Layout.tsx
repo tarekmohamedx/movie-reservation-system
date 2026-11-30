@@ -6,6 +6,11 @@ export function Layout() {
 
   return (
     <div className="app">
+      {import.meta.env.VITE_DEMO_MODE === 'true' && (
+        <div className="demo-banner" role="note">
+          Demo site: payments are simulated (no real money). Data may be reset at any time.
+        </div>
+      )}
       <header className="app-header">
         <Link to="/" className="brand"><span className="brand-mark">▶</span> Movie Reservation<span className="brand-dot">.</span></Link>
         <nav>

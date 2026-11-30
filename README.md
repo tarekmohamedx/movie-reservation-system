@@ -60,6 +60,13 @@ Then `cd frontend && npm install && npm run dev`.
 
 Required configuration (see [.env.example](.env.example)): SQL Server password, JWT key, webhook secret. Optional: TMDB API key, SMTP settings (without SMTP, notifications stay Pending in the outbox for inspection).
 
+### Public demo (free hosting)
+
+The API + SQL Server can run on MonsterASP.NET's free plan with the frontend on Cloudflare Pages.
+Step by step, env vars and limitations: [docs/deployment/Deploy-MonsterASP.md](docs/deployment/Deploy-MonsterASP.md).
+Demo data script: `scripts/seed-demo.mjs`. Note: on the free plan the site sleeps when idle, so
+the first request is slow, and payments are the sandbox gateway.
+
 ## Tests
 
 ```bash
