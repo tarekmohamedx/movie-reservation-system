@@ -5,7 +5,7 @@ export function HomePage() {
 
   return (
     <div className="page">
-      <h1>Welcome to Movie Reservation</h1>
+      <h1>Welcome to TheaterSeat</h1>
       {isAuthenticated ? (
         <p>Signed in as <strong>{user?.username}</strong> ({user?.role}).</p>
       ) : (
