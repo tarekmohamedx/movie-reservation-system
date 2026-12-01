@@ -27,6 +27,12 @@ public class Payment
     public DateTime? RefundedAt { get; set; }
     public string? RefundReason { get; set; }
 
+    // Durable refund intent; completed only after the provider reports succeeded.
+    public string? RefundStatus { get; set; }
+    public string? ProviderRefundId { get; set; }
+    public DateTime? RefundRetryAt { get; set; }
+    public string? RefundError { get; set; }
+
     // U10/D22: identifier used by the gateway adapter and its webhook callbacks.
     public string? GatewayPaymentId { get; set; }
 

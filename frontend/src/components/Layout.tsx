@@ -8,11 +8,13 @@ export function Layout() {
     <div className="app">
       {import.meta.env.VITE_DEMO_MODE === 'true' && (
         <div className="demo-banner" role="note">
-          Demo site: payments are simulated (no real money). Data may be reset at any time.
+          {import.meta.env.VITE_PAYMENT_PROVIDER === 'stripe'
+            ? 'Demo site: payments run in Stripe test mode (no real money; use test card 4242 4242 4242 4242). Data may be reset at any time.'
+            : 'Demo site: payments are simulated (no real money). Data may be reset at any time.'}
         </div>
       )}
       <header className="app-header">
-        <Link to="/" className="brand"><span className="brand-mark">▶</span> Movie Reservation<span className="brand-dot">.</span></Link>
+        <Link to="/" className="brand"><span className="brand-mark">▶</span> TheaterSeat<span className="brand-dot">.</span></Link>
         <nav>
           <Link to="/">Movies</Link>
           {isAuthenticated && <Link to="/reservations">My Reservations</Link>}
@@ -31,7 +33,7 @@ export function Layout() {
       </main>
       <footer className="app-footer">
         <div className="footer-inner">
-          <span className="footer-brand">Movie Reservation<span className="brand-dot">.</span></span>
+          <span className="footer-brand">TheaterSeat<span className="brand-dot">.</span></span>
           <span className="footer-note">Browse · Reserve · Enjoy</span>
         </div>
       </footer>

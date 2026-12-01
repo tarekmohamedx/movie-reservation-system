@@ -1,11 +1,16 @@
+import { cinemaTime } from '../time';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listMovies, type Movie } from '../api/movies';
 import { EmptyState } from '../components/ui';
 
 function todayStr() {
-  const d = new Date();
-  return d.toISOString().slice(0, 10);
+  // Demo cinemas are in Egypt. Match their calendar day, not the UTC day.
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 export function MoviesPage() {
@@ -34,7 +39,7 @@ export function MoviesPage() {
 
       <div className="toolbar">
         <div className="field">
-          <label htmlFor="date">Showtime date</label>
+          <label htmlFor="date">Showtime date (Cairo)</label>
           <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         <button className="btn btn-tertiary btn-sm" type="button" onClick={() => setDate(todayStr())}>Today</button>
@@ -70,7 +75,7 @@ export function MoviesPage() {
                         onClick={() => navigate(`/seats/${s.id}`, { state: { price: s.price, currency: s.currency } })}
                         title={`${s.cinemaName} · ${s.hallName}`}
                       >
-                        {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {cinemaTime(s.startTime)}
                         <span className="chip-meta">{s.hallName} · {s.price} {s.currency}</span>
                       </button>
                     ))}

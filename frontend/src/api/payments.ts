@@ -13,6 +13,9 @@ export interface Payment {
   refundedAmount: number | null;
   refundedAt: string | null;
   refundReason: string | null;
+  refundStatus: string | null;
+  providerRefundId: string | null;
+  refundError: string | null;
   gatewayPaymentId: string | null;
   disputeStatus: string | null;
   disputeReason: string | null;
@@ -38,6 +41,21 @@ export async function chargeReservation(
     idempotencyKey: idempotencyKey ?? null,
     currency: currency ?? null,
   });
+  return data;
+}
+
+export interface CheckoutSession {
+  reservationId: string;
+  sessionId: string;
+  url: string;
+}
+
+/** True when the build is wired to Stripe Checkout (VITE_PAYMENT_PROVIDER=stripe). */
+export const USE_STRIPE = import.meta.env.VITE_PAYMENT_PROVIDER === 'stripe';
+
+/** Start a Stripe Checkout (test mode) session; the caller redirects to `url`. */
+export async function startCheckout(reservationId: string): Promise<CheckoutSession> {
+  const { data } = await api.post<CheckoutSession>(`/payments/${reservationId}/checkout`);
   return data;
 }
 

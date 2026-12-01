@@ -23,8 +23,8 @@ public class AuthService
             return (false, "Username must be at least 3 characters.", null);
         if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
             return (false, "A valid email is required.", null);
-        if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
-            return (false, "Password must be at least 6 characters.", null);
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 12 || password.Length > 128)
+            return (false, "Password must be 12 to 128 characters.", null);
 
         username = username.Trim();
         email = email.Trim().ToLowerInvariant();
@@ -57,6 +57,11 @@ public class AuthService
         if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
             return (false, "Invalid credentials.", null, null);
 
+        if (PasswordHasher.NeedsRehash(user.PasswordHash))
+        {
+            user.PasswordHash = PasswordHasher.Hash(password);
+            await _db.SaveChangesAsync(ct);
+        }
         return (true, null, _tokens.CreateToken(user), user);
     }
 }

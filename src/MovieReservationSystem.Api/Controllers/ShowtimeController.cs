@@ -1,3 +1,4 @@
+using MovieReservationSystem.Infrastructure.Concurrency;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +37,11 @@ public class ShowtimeController : ControllerBase
 
         if (movieId is not null) query = query.Where(s => s.MovieId == movieId);
         if (hallId is not null) query = query.Where(s => s.HallId == hallId);
-        if (date is not null) query = query.Where(s => s.StartTime.Date == date.Value.Date);
+        if (date is not null)
+        {
+            var (from, to) = CinemaClock.UtcDay(date.Value);
+            query = query.Where(s => s.StartTime >= from && s.StartTime < to);
+        }
 
         var showtimes = await query
             .OrderBy(s => s.StartTime)
@@ -151,6 +156,8 @@ public class ShowtimeController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create([FromBody] ShowtimeCreateRequest request, CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var movie = await _db.Movies.FirstOrDefaultAsync(m => m.Id == request.MovieId, ct);
         if (movie is null) return NotFound(new { error = "Movie not found." });
 
@@ -186,6 +193,7 @@ public class ShowtimeController : ControllerBase
         _db.Showtimes.Add(showtime);
         await _db.SaveChangesAsync(ct);
 
+        await tx.CommitAsync(ct);
         var created = await _db.Showtimes
             .Where(s => s.Id == showtime.Id)
             .Include(s => s.Movie)
@@ -201,13 +209,15 @@ public class ShowtimeController : ControllerBase
 
     /// <summary>
     /// C32: admin cancels a showtime. Affected reservations become ShowtimeCancelled,
-    /// seats are released (D6), confirmed payments get a full offline refund (U8), and
+    /// seats are released (D6), confirmed payments queue a full provider refund (U8), and
     /// affected users are queued for notification (C36). The showtime stays for history.
     /// </summary>
     [HttpPost("{id:guid}/cancel")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var showtime = await _db.Showtimes
             .Include(s => s.Movie)
             .Include(s => s.Hall).ThenInclude(h => h.Cinema)
@@ -215,7 +225,6 @@ public class ShowtimeController : ControllerBase
         if (showtime is null) return NotFound(new { error = "Showtime not found." });
         if (showtime.IsCancelled) return Conflict(new { error = "Showtime is already cancelled." });
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var now = DateTime.UtcNow;
         showtime.IsCancelled = true;
         showtime.CancelledAt = now;
@@ -241,10 +250,7 @@ public class ShowtimeController : ControllerBase
                 .ToListAsync(ct);
         foreach (var payment in payments)
         {
-            payment.IsRefunded = true;
-            payment.RefundedAmount = payment.Amount;
-            payment.RefundedAt = now;
-            payment.RefundReason = "Showtime cancelled by admin.";
+            RefundIntent.Queue(payment, "Showtime cancelled by admin.");
         }
 
         var userIds = reservations.Select(r => r.UserId).Distinct().ToList();

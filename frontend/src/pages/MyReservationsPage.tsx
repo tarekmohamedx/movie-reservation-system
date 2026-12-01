@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { cinemaTime, cinemaDateTime } from '../time';
+import { useCallback, useEffect, useState } from 'react';
 import { listReservations, cancelReservation, STATUS_LABELS, type Reservation } from '../api/reservations';
-import { chargeReservation } from '../api/payments';
+import { chargeReservation, startCheckout, USE_STRIPE } from '../api/payments';
 import { PageHeader, StatusBadge, EmptyState, HoldCountdown, reservationTone } from '../components/ui';
 
 export function MyReservationsPage() {
@@ -9,16 +10,49 @@ export function MyReservationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = () => {
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     listReservations()
       .then(setReservations)
       .catch((e) => setError(e?.response?.data?.error ?? 'Failed to load reservations.'))
       .finally(() => setLoading(false));
-  };
+  }, []);
 
-  useEffect(load, []);
+  useEffect(load, [load]);
+
+  // Back from Stripe Checkout: the webhook confirms the reservation, so poll briefly.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get('payment');
+    if (!outcome) return;
+    window.history.replaceState({}, '', window.location.pathname);
+    if (outcome === 'cancelled') {
+      setNotice('Payment cancelled. Your seats stay held until the hold expires.');
+      return;
+    }
+    setNotice('Returned from checkout. Checking payment confirmation…');
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      listReservations()
+        .then((list) => {
+          setReservations(list);
+          const id = params.get('reservation');
+          if (list.some((x) => x.id === id && x.status === 1)) {
+            setNotice('Payment confirmed. Your tickets are booked.');
+            window.clearInterval(timer);
+          } else if (tries >= 10) {
+            setNotice('Payment is not confirmed yet. Refresh to check the reservation status.');
+            window.clearInterval(timer);
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleCancel = async (id: string) => {
     if (!confirm('Cancel this reservation?')) return;
@@ -38,6 +72,11 @@ export function MyReservationsPage() {
     setBusy(r.id);
     setError(null);
     try {
+      if (USE_STRIPE) {
+        const session = await startCheckout(r.id);
+        window.location.assign(session.url);
+        return;
+      }
       const result = await chargeReservation(r.id, undefined, r.currency);
       if (result.isConfirmed) {
         load();
@@ -62,6 +101,7 @@ export function MyReservationsPage() {
       />
 
       {loading && <div className="loading">Loading…</div>}
+      {notice && <p className="muted-text">{notice}</p>}
       {error && <p className="error-text">{error}</p>}
 
       {!loading && !error && reservations.length === 0 && (
@@ -77,7 +117,7 @@ export function MyReservationsPage() {
                 <div>
                   <h2 className="title">{r.movieTitle}</h2>
                   <div className="meta">{r.cinemaName} · {r.hallName}</div>
-                  <div className="meta">{new Date(r.startTime).toLocaleString()}</div>
+                  <div className="meta">{cinemaDateTime(r.startTime)}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <StatusBadge label={STATUS_LABELS[r.status]} tone={reservationTone(r.status)} />
@@ -87,7 +127,7 @@ export function MyReservationsPage() {
               <div className="seats">
                 Seats: {r.seats.map((s) => s.seatLabel).join(', ')}
                 {r.status === 0 && r.expiresAt && (
-                  <span className="muted"> · expires {new Date(r.expiresAt).toLocaleTimeString()}</span>
+                  <span className="muted"> · expires {cinemaTime(r.expiresAt)}</span>
                 )}
               </div>
               {r.status === 0 && r.expiresAt && <HoldCountdown expiresAt={r.expiresAt} onExpire={load} />}

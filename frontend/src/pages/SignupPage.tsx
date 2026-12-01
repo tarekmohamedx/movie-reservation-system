@@ -42,7 +42,7 @@ export function SignupPage() {
         </div>
         <div className="field">
           <label htmlFor="signup-pass">Password</label>
-          <input id="signup-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+          <input id="signup-pass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={12} maxLength={128} autoComplete="new-password" />
         </div>
         {error && <p className="error">{error}</p>}
         <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? 'Creating…' : 'Create account'}</button>
