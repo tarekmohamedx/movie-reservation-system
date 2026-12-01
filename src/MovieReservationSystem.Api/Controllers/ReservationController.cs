@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.RateLimiting;
+using MovieReservationSystem.Infrastructure.Concurrency;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +12,7 @@ using MovieReservationSystem.Infrastructure.Persistence;
 namespace MovieReservationSystem.Api.Controllers;
 
 [ApiController]
+[EnableRateLimiting("booking")]
 [Route("reservations")]
 [Authorize]
 public class ReservationController : ControllerBase
@@ -57,6 +60,12 @@ public class ReservationController : ControllerBase
         // U12: users book; admins view/manage reservations.
         if (IsAdmin) return Forbid();
 
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
+        if (await _db.Reservations.CountAsync(r => r.UserId == CurrentUserId
+                && r.Status == ReservationStatus.Pending && r.ExpiresAt > DateTime.UtcNow, ct) >= 3)
+            return StatusCode(429, new { error = "At most three active holds per account. Pay or cancel a hold first." });
+
         var seatIds = request.SeatIds ?? new List<Guid>();
         var (valid, error) = ReservationService.ValidateSeatSelection(seatIds);
         if (!valid) return BadRequest(new { error });
@@ -83,7 +92,6 @@ public class ReservationController : ControllerBase
         if (taken.Count > 0)
             return await TakenConflictAsync(taken, requestedIds, showtime.Id, now, ct);
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var reservation = new Reservation
         {
             UserId = CurrentUserId,
@@ -131,6 +139,8 @@ public class ReservationController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var userId = CurrentUserId;
         var reservation = await _db.Reservations
             .Include(r => r.Showtime)
@@ -161,14 +171,12 @@ public class ReservationController : ControllerBase
                 .ToListAsync(ct);
             foreach (var payment in payments)
             {
-                payment.IsRefunded = true;
-                payment.RefundedAmount = payment.Amount;
-                payment.RefundedAt = now;
-                payment.RefundReason = "User cancelled the reservation.";
+            RefundIntent.Queue(payment, "User cancelled the reservation.");
             }
         }
 
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return NoContent();
     }
 

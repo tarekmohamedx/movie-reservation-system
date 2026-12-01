@@ -24,8 +24,11 @@ public record PaymentGatewayChargeResult(
 public record PaymentGatewayRefundRequest(
     string GatewayPaymentId,
     decimal Amount,
-    string Currency);
+    string Currency,
+    string? ProviderRefundId = null);
 
 public record PaymentGatewayRefundResult(
     bool Success,
-    string? FailureReason);
+    string? FailureReason,
+    string? RefundId = null,
+    string Status = "succeeded");

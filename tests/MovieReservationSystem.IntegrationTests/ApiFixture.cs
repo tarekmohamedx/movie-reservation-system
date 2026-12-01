@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using MovieReservationSystem.Api.Services;
 using MovieReservationSystem.Core.Entities;
@@ -17,7 +18,7 @@ public class ApiFixture : IAsyncLifetime
 {
     public const string WebhookSecret = "DEV_ONLY_CHANGE_ME_gateway_webhook_secret"; // from appsettings.json
 
-    private readonly MsSqlContainer _sql = new MsSqlBuilder().Build();
+    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
     private WebApplicationFactory<Program> _factory = null!;
 
     public HttpClient CreateClient() => _factory.CreateClient();
@@ -29,7 +30,7 @@ public class ApiFixture : IAsyncLifetime
         // Env vars are read when the app builds its configuration, so set them first.
         Environment.SetEnvironmentVariable(
             "ConnectionStrings__DefaultConnection", _sql.GetConnectionString());
-        _factory = new WebApplicationFactory<Program>();
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Development"));
         _ = _factory.Services; // boot now: applies migrations
     }
 

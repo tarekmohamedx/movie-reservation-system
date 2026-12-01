@@ -1,3 +1,4 @@
+import { cinemaTime, cinemaDateTime } from '../time';
 import { useCallback, useEffect, useState } from 'react';
 import { listReservations, cancelReservation, STATUS_LABELS, type Reservation } from '../api/reservations';
 import { chargeReservation, startCheckout, USE_STRIPE } from '../api/payments';
@@ -116,7 +117,7 @@ export function MyReservationsPage() {
                 <div>
                   <h2 className="title">{r.movieTitle}</h2>
                   <div className="meta">{r.cinemaName} · {r.hallName}</div>
-                  <div className="meta">{new Date(r.startTime).toLocaleString()}</div>
+                  <div className="meta">{cinemaDateTime(r.startTime)}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <StatusBadge label={STATUS_LABELS[r.status]} tone={reservationTone(r.status)} />
@@ -126,7 +127,7 @@ export function MyReservationsPage() {
               <div className="seats">
                 Seats: {r.seats.map((s) => s.seatLabel).join(', ')}
                 {r.status === 0 && r.expiresAt && (
-                  <span className="muted"> · expires {new Date(r.expiresAt).toLocaleTimeString()}</span>
+                  <span className="muted"> · expires {cinemaTime(r.expiresAt)}</span>
                 )}
               </div>
               {r.status === 0 && r.expiresAt && <HoldCountdown expiresAt={r.expiresAt} onExpire={load} />}

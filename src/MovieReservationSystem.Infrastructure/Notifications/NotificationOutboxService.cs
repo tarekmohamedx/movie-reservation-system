@@ -39,7 +39,7 @@ public sealed class NotificationOutboxService
             $"Showtime cancelled: {movieTitle}",
             $"Your showtime for '{movieTitle}' at {cinemaName} / {hallName} on {startTime:u} has been " +
             $"cancelled by the cinema. {reservationCount} reservation(s) are now marked " +
-            "ShowtimeCancelled and a full refund has been recorded. You can book another showtime.",
+            "ShowtimeCancelled and any paid booking has been queued for refund. You can book another showtime.",
             new { showtimeId, movieTitle, cinemaName, hallName, startTime, reservationCount });
 
     public void EnqueueUserShowtimeRescheduled(

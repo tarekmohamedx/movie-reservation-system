@@ -291,6 +291,10 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("ProviderRefundId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("ReceiptNumber")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -302,9 +306,20 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                     b.Property<Guid?>("RecordedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("RefundError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("RefundReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("RefundRetryAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RefundStatus")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
 
                     b.Property<decimal?>("RefundedAmount")
                         .HasPrecision(18, 2)
@@ -330,6 +345,8 @@ namespace MovieReservationSystem.Infrastructure.Migrations
                     b.HasIndex("RecordedByUserId");
 
                     b.HasIndex("ReservationId");
+
+                    b.HasIndex("RefundStatus", "RefundRetryAt");
 
                     b.ToTable("Payments");
                 });

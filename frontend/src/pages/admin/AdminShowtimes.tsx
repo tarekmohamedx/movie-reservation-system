@@ -1,3 +1,4 @@
+import { cinemaDateTime } from '../../time';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listMovies } from '../../api/movies';
@@ -114,7 +115,7 @@ export function AdminShowtimes() {
                 <tr key={s.id}>
                   <td>{s.movieTitle}</td>
                   <td>{s.cinemaName} · {s.hallName}</td>
-                  <td>{new Date(s.startTime).toLocaleString()}</td>
+                  <td>{cinemaDateTime(s.startTime)}</td>
                   <td>{s.price} {s.currency}</td>
                   <td>{s.isCancelled ? <StatusBadge label="Cancelled" tone="neutral" /> : <StatusBadge label="Active" tone="success" />}</td>
                   <td className="admin-actions">

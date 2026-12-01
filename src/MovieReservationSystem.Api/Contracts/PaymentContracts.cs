@@ -46,7 +46,10 @@ public record PaymentResponse(
     DateTime? DisputedAt,
     DateTime? ResolvedAt,
     string? GatewayPaymentId,
-    string? RefundReason);
+    string? RefundReason,
+    string? RefundStatus,
+    string? ProviderRefundId,
+    string? RefundError);
 
 /// <summary>U8/D23: admin dispute list item, projected directly from the database.</summary>
 public record PaymentDisputeItem(

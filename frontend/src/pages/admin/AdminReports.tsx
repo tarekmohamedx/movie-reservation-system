@@ -1,3 +1,4 @@
+import { cinemaDateTime } from '../../time';
 import { useEffect, useState } from 'react';
 import { reportCapacity, reportRevenue, reportFailedAttempts, downloadReportCsv, type CapacityItem, type RevenueReport, type FailedAttempt } from '../../api/admin';
 import { PageHeader, FormCard, SectionHeader, EmptyState } from '../../components/ui';
@@ -69,7 +70,7 @@ export function AdminReports() {
                     <tr key={c.showtimeId}>
                       <td>{c.movieTitle}</td>
                       <td>{c.cinemaName} · {c.hallName}</td>
-                      <td>{new Date(c.startTime).toLocaleString()}</td>
+                      <td>{cinemaDateTime(c.startTime)}</td>
                       <td>{c.capacity}</td><td>{c.reserved}</td><td>{c.available}</td>
                     </tr>
                   ))}
@@ -95,7 +96,7 @@ export function AdminReports() {
                         <tr key={r.showtimeId}>
                           <td>{r.movieTitle}</td>
                           <td>{r.cinemaName} · {r.hallName}</td>
-                          <td>{new Date(r.startTime).toLocaleString()}</td>
+                          <td>{cinemaDateTime(r.startTime)}</td>
                           <td>{r.confirmedSeats}</td><td>{r.revenue} {r.currency}</td>
                         </tr>
                       ))}
@@ -119,7 +120,7 @@ export function AdminReports() {
                   {attempts.map((a) => (
                     <tr key={a.id}>
                       <td>{a.username}</td><td>{a.movieTitle}</td><td>{a.reason}</td>
-                      <td>{a.seatLabels}</td><td>{new Date(a.attemptedAt).toLocaleString()}</td>
+                      <td>{a.seatLabels}</td><td>{cinemaDateTime(a.attemptedAt)}</td>
                     </tr>
                   ))}
                 </tbody>

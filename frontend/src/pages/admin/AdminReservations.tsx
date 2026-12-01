@@ -1,3 +1,4 @@
+import { cinemaDateTime } from '../../time';
 import { useEffect, useState } from 'react';
 import { listAdminReservations, type AdminReservation } from '../../api/admin';
 import { STATUS_LABELS } from '../../api/reservations';
@@ -44,7 +45,7 @@ export function AdminReservations() {
                   <td>{r.username}</td>
                   <td>{r.movieTitle}</td>
                   <td>{r.cinemaName} · {r.hallName}</td>
-                  <td>{new Date(r.startTime).toLocaleString()}</td>
+                  <td>{cinemaDateTime(r.startTime)}</td>
                   <td><StatusBadge label={STATUS_LABELS[r.status]} tone={reservationTone(r.status)} /></td>
                   <td>{r.totalPrice} {r.currency}</td>
                   <td>{r.seats.map((s) => s.seatLabel).join(', ')}</td>

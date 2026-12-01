@@ -78,19 +78,23 @@ public sealed class StripeClient
     }
 
     public async Task<PaymentGatewayRefundResult> RefundAsync(
-        string paymentIntentId, CancellationToken ct)
+        string paymentIntentId, CancellationToken ct, string? refundId = null)
     {
         if (string.IsNullOrWhiteSpace(paymentIntentId) || !paymentIntentId.StartsWith("pi_", StringComparison.Ordinal))
             return new PaymentGatewayRefundResult(false, "No Stripe payment intent id on this payment");
 
-        var form = new List<KeyValuePair<string, string>> { new("payment_intent", paymentIntentId) };
-        using var req = NewRequest(HttpMethod.Post, "v1/refunds", form);
-        req.Headers.Add("Idempotency-Key", "refund-" + paymentIntentId);
+        using var req = refundId is null
+            ? NewRequest(HttpMethod.Post, "v1/refunds", new[] { new KeyValuePair<string, string>("payment_intent", paymentIntentId) })
+            : NewRequest(HttpMethod.Get, "v1/refunds/" + Uri.EscapeDataString(refundId), Array.Empty<KeyValuePair<string,string>>());
+        if (refundId is null) req.Headers.Add("Idempotency-Key", "refund-" + paymentIntentId);
         using var resp = await _http.SendAsync(req, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
-        return resp.IsSuccessStatusCode
-            ? new PaymentGatewayRefundResult(true, null)
-            : new PaymentGatewayRefundResult(false, ExtractError(body));
+        if (!resp.IsSuccessStatusCode) return new(false, ExtractError(body), refundId, "retry");
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+        var status = root.GetProperty("status").GetString() ?? "pending";
+        return new(status == "succeeded", status == "failed" ? "Provider refund failed." : null,
+            root.GetProperty("id").GetString(), status);
     }
 
     /// <summary>
@@ -135,6 +139,7 @@ public sealed class StripeClient
     {
         if (!IsTestKey) throw new InvalidOperationException("Only Stripe test keys are allowed.");
         var req = new HttpRequestMessage(method, path) { Content = new FormUrlEncodedContent(form) };
+        req.Headers.Add("Stripe-Version", "2026-11-18.endive");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _secretKey);
         return req;
     }
@@ -166,5 +171,5 @@ public sealed class StripePaymentGateway : IPaymentGateway
 
     public Task<PaymentGatewayRefundResult> RefundAsync(
         PaymentGatewayRefundRequest request, CancellationToken ct) =>
-        _client.RefundAsync(request.GatewayPaymentId, ct);
+        _client.RefundAsync(request.GatewayPaymentId, ct, request.ProviderRefundId);
 }

@@ -1,3 +1,4 @@
+using MovieReservationSystem.Infrastructure.Concurrency;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,7 @@ public class MovieController : ControllerBase
     }
 
     /// <summary>
-    /// C8: browse movies, optionally with their showtimes for one UTC date
+    /// C8: browse movies, optionally with their showtimes for one Cairo calendar date
     /// (e.g. <c>GET /movies?date=2026-12-01</c>).
     /// </summary>
     [HttpGet]
@@ -37,8 +38,7 @@ public class MovieController : ControllerBase
         DateTime? dayEnd = null;
         if (date is not null)
         {
-            dayStart = date.Value.Date;
-            dayEnd = dayStart.Value.AddDays(1);
+            (dayStart, dayEnd) = CinemaClock.UtcDay(date.Value);
             var from = dayStart.Value;
             var to = dayEnd.Value;
             query = query.Where(m => m.Showtimes.Any(s => s.StartTime >= from && s.StartTime < to));
@@ -213,6 +213,7 @@ public class MovieController : ControllerBase
             return Ok(await Project(_db.Movies.Where(m => m.Id == id)).FirstAsync(ct));
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var oldDuration = movie.DurationMinutes;
 
         if (request.Title is not null)
