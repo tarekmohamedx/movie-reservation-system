@@ -14,7 +14,7 @@ export function Layout() {
         </div>
       )}
       <header className="app-header">
-        <Link to="/" className="brand"><span className="brand-mark">▶</span> Movie Reservation<span className="brand-dot">.</span></Link>
+        <Link to="/" className="brand"><span className="brand-mark">▶</span> TheaterSeat<span className="brand-dot">.</span></Link>
         <nav>
           <Link to="/">Movies</Link>
           {isAuthenticated && <Link to="/reservations">My Reservations</Link>}
@@ -33,7 +33,7 @@ export function Layout() {
       </main>
       <footer className="app-footer">
         <div className="footer-inner">
-          <span className="footer-brand">Movie Reservation<span className="brand-dot">.</span></span>
+          <span className="footer-brand">TheaterSeat<span className="brand-dot">.</span></span>
           <span className="footer-note">Browse · Reserve · Enjoy</span>
         </div>
       </footer>
