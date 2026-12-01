@@ -156,6 +156,8 @@ public class ShowtimeController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create([FromBody] ShowtimeCreateRequest request, CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var movie = await _db.Movies.FirstOrDefaultAsync(m => m.Id == request.MovieId, ct);
         if (movie is null) return NotFound(new { error = "Movie not found." });
 
@@ -191,6 +193,7 @@ public class ShowtimeController : ControllerBase
         _db.Showtimes.Add(showtime);
         await _db.SaveChangesAsync(ct);
 
+        await tx.CommitAsync(ct);
         var created = await _db.Showtimes
             .Where(s => s.Id == showtime.Id)
             .Include(s => s.Movie)

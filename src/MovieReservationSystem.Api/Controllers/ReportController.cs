@@ -33,7 +33,11 @@ public class ReportController : ControllerBase
 
         if (movieId.HasValue) showtimesQuery = showtimesQuery.Where(s => s.MovieId == movieId.Value);
         if (hallId.HasValue) showtimesQuery = showtimesQuery.Where(s => s.HallId == hallId.Value);
-        if (date.HasValue) showtimesQuery = showtimesQuery.Where(s => s.StartTime.Date == date.Value.Date);
+        if (date.HasValue)
+        {
+            var (dayFrom, dayTo) = MovieReservationSystem.Core.Services.CinemaClock.UtcDay(date.Value);
+            showtimesQuery = showtimesQuery.Where(s => s.StartTime >= dayFrom && s.StartTime < dayTo);
+        }
         if (from.HasValue) showtimesQuery = showtimesQuery.Where(s => s.StartTime >= from.Value);
         if (to.HasValue) showtimesQuery = showtimesQuery.Where(s => s.StartTime <= to.Value);
 

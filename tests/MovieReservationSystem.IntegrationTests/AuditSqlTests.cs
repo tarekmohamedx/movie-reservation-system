@@ -92,6 +92,22 @@ public class AuditSqlTests(ApiFixture api)
             cancel.PostAsync($"/showtimes/{show.ShowtimeId}/cancel",null));
         Assert.Equal(0,await api.WithDbAsync(db=>db.Reservations.CountAsync(r=>r.ShowtimeId==show.ShowtimeId && (r.Status==ReservationStatus.Pending || r.Status==ReservationStatus.Confirmed))));
     }
+    [Fact] public async Task Fourth_active_hold_is_rejected_and_cancellation_frees_quota()
+    {
+        var show=await api.SeedShowAsync(5);var user=await api.SeedUserAsync();using var client=api.CreateClient();
+        client.DefaultRequestHeaders.Authorization=new("Bearer",api.TokenFor(user));
+        Guid first=Guid.Empty;
+        for(var i=0;i<3;i++)
+        {
+            var response=await client.PostAsJsonAsync("/reservations",new{showtimeId=show.ShowtimeId,seatIds=new[]{show.SeatIds[i]}});
+            Assert.Equal(HttpStatusCode.Created,response.StatusCode);
+            if(i==0)first=(await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+        var fourth=await client.PostAsJsonAsync("/reservations",new{showtimeId=show.ShowtimeId,seatIds=new[]{show.SeatIds[3]}});
+        Assert.Equal(HttpStatusCode.TooManyRequests,fourth.StatusCode);
+        Assert.True((await client.DeleteAsync("/reservations/"+first)).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Created,(await client.PostAsJsonAsync("/reservations",new{showtimeId=show.ShowtimeId,seatIds=new[]{show.SeatIds[3]}})).StatusCode);
+    }
     [Fact] public async Task Signup_rejects_short_password_and_login_is_rate_limited()
     {
         using var factory=StripeFactory();using var client=factory.CreateClient();
