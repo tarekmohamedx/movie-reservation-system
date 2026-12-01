@@ -258,8 +258,8 @@ public class PaymentController : ControllerBase
         }
         if (!PaymentService.HoldStillValid(tracked.ExpiresAt, now))
         {
-            await tx.RollbackAsync(ct);
             await ExpireIfPendingAsync(reservationId, now, ct);
+            await tx.CommitAsync(ct);
             return Conflict(new { error = "The 10-minute hold expired; seats were released." });
         }
 
