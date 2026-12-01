@@ -52,7 +52,7 @@ export function AdminPayments() {
       <PageHeader
         eyebrow="Payments"
         title="Payments & disputes"
-        subtitle="Full refunds are recorded on the original payment; disputes are tracked here."
+        subtitle="Refunds are queued, then confirmed by the provider. Pending or failed refunds are not completed."
       />
 
       {error && <p className="error-text">{error}</p>}
@@ -72,7 +72,7 @@ export function AdminPayments() {
                     <td>{p.receiptNumber || p.gatewayPaymentId || p.id}</td>
                     <td>{p.amount} {p.currency}</td>
                     <td><StatusBadge label={p.status} tone={paymentTone(p)} /></td>
-                    <td>{p.isRefunded ? `${p.refundedAmount} ${p.currency}` : '—'}</td>
+                    <td>{p.isRefunded ? `${p.refundedAmount} ${p.currency}` : (p.refundStatus ?? '—')}</td>
                     <td>{p.disputeStatus ? <StatusBadge label={p.disputeStatus} tone={p.disputeStatus === 'Opened' ? 'info' : 'success'} /> : '—'}</td>
                     <td className="admin-actions">
                       {!p.disputeStatus && p.status === 'Received' && <button className="btn btn-tertiary btn-sm" onClick={() => handleOpen(p)}>Open dispute</button>}

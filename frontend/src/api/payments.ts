@@ -13,6 +13,9 @@ export interface Payment {
   refundedAmount: number | null;
   refundedAt: string | null;
   refundReason: string | null;
+  refundStatus: string | null;
+  providerRefundId: string | null;
+  refundError: string | null;
   gatewayPaymentId: string | null;
   disputeStatus: string | null;
   disputeReason: string | null;

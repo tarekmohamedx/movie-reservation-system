@@ -590,6 +590,8 @@ public class PaymentController : ControllerBase
     public async Task<IActionResult> ResolveDispute(
         Guid paymentId, [FromBody] PaymentResolveRequest request, CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var payment = await _db.Payments.FirstOrDefaultAsync(p => p.Id == paymentId, ct);
         if (payment is null) return NotFound(new { error = "Payment not found." });
         if (payment.DisputeStatus != PaymentService.DisputeOpened)
@@ -605,6 +607,7 @@ public class PaymentController : ControllerBase
         payment.DisputeStatus = PaymentService.DisputeResolved;
         payment.ResolvedAt = now;
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return Ok(Project(payment));
     }
 

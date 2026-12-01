@@ -162,8 +162,7 @@ public class ReservationController : ControllerBase
         foreach (var seat in reservation.Seats.Where(s => s.ReleasedAt is null))
             seat.ReleasedAt = now;
 
-        // U8 phase 1: a confirmed ticket's full price is refunded on the original
-        // offline receipt. A Pending hold has no payment, so nothing to refund.
+        // Queue durable provider refunds only after the shared lock establishes payment state.
         if (wasConfirmed)
         {
             var payments = await _db.Payments
@@ -171,7 +170,7 @@ public class ReservationController : ControllerBase
                 .ToListAsync(ct);
             foreach (var payment in payments)
             {
-            RefundIntent.Queue(payment, "User cancelled the reservation.");
+                RefundIntent.Queue(payment, "User cancelled the reservation.");
             }
         }
 
