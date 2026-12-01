@@ -143,9 +143,11 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+// CORS must run before authentication/authorization so that 401/403 responses also carry the
+// CORS headers; otherwise the browser reports a network error and the SPA cannot react to it.
+app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseCors("Frontend");
 app.UseRateLimiter();
 
 // Apply pending migrations and seed the initial admin (C13) on startup.
