@@ -36,7 +36,11 @@ public class AdminReservationController : ControllerBase
         if (userId.HasValue) query = query.Where(r => r.UserId == userId.Value);
         if (showtimeId.HasValue) query = query.Where(r => r.ShowtimeId == showtimeId.Value);
         if (movieId.HasValue) query = query.Where(r => r.Showtime.MovieId == movieId.Value);
-        if (date.HasValue) query = query.Where(r => r.Showtime.StartTime.Date == date.Value.Date);
+        if (date.HasValue)
+        {
+            var (from, to) = MovieReservationSystem.Core.Services.CinemaClock.UtcDay(date.Value);
+            query = query.Where(r => r.Showtime.StartTime >= from && r.Showtime.StartTime < to);
+        }
 
         var items = await query
             .OrderByDescending(r => r.CreatedAt)

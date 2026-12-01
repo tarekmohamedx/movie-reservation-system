@@ -1,3 +1,4 @@
+using MovieReservationSystem.Infrastructure.Concurrency;
 using Microsoft.EntityFrameworkCore;
 using MovieReservationSystem.Core.Entities;
 using MovieReservationSystem.Core.Services;
@@ -49,6 +50,7 @@ public sealed class PendingExpiryWorker : BackgroundService
 
         var now = DateTime.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(db, ct);
 
         // Only rows still Pending and actually due are changed — a payment that
         // confirmed in the same instant cannot be overwritten (U3/C26).

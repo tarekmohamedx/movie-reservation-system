@@ -1,3 +1,4 @@
+import { cinemaTime } from '../time';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listMovies, type Movie } from '../api/movies';
@@ -74,7 +75,7 @@ export function MoviesPage() {
                         onClick={() => navigate(`/seats/${s.id}`, { state: { price: s.price, currency: s.currency } })}
                         title={`${s.cinemaName} · ${s.hallName}`}
                       >
-                        {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {cinemaTime(s.startTime)}
                         <span className="chip-meta">{s.hallName} · {s.price} {s.currency}</span>
                       </button>
                     ))}

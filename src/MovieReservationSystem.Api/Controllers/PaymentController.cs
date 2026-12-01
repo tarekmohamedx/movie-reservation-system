@@ -1,3 +1,4 @@
+using MovieReservationSystem.Infrastructure.Concurrency;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -84,6 +85,7 @@ public class PaymentController : ControllerBase
             return BadRequest(new { error = "Currency must be a 3-letter code (e.g. EGP)." });
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var reservation = await _db.Reservations
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == reservationId, ct);
@@ -149,6 +151,7 @@ public class PaymentController : ControllerBase
         if (!ok) return BadRequest(new { error });
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var reservation = await _db.Reservations
             .Include(r => r.Seats)
             .FirstOrDefaultAsync(r => r.Id == reservationId, ct);
@@ -243,6 +246,7 @@ public class PaymentController : ControllerBase
             new PaymentGatewayChargeRequest(reservationId, amount, currency, idempotencyKey), ct);
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var tracked = await _db.Reservations
             .Include(r => r.Seats)
             .FirstAsync(r => r.Id == reservationId, ct);
@@ -254,8 +258,8 @@ public class PaymentController : ControllerBase
         }
         if (!PaymentService.HoldStillValid(tracked.ExpiresAt, now))
         {
-            await tx.RollbackAsync(ct);
             await ExpireIfPendingAsync(reservationId, now, ct);
+            await tx.CommitAsync(ct);
             return Conflict(new { error = "The 10-minute hold expired; seats were released." });
         }
 
@@ -337,6 +341,8 @@ public class PaymentController : ControllerBase
             || !string.Equals(providedSecret, _gatewayOptions.WebhookSecret, StringComparison.Ordinal))
             return Unauthorized(new { error = "Invalid gateway secret." });
 
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var payment = await _db.Payments
             .FirstOrDefaultAsync(p => p.GatewayPaymentId == request.GatewayPaymentId, ct);
         if (payment is null) return Ok(new { status = "noop" });
@@ -351,7 +357,6 @@ public class PaymentController : ControllerBase
         var failed = string.Equals(request.EventType, "failed", StringComparison.OrdinalIgnoreCase);
         if (!succeeded && !failed) return Ok(new { status = "ignored" });
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var now = DateTime.UtcNow;
         if (succeeded)
         {
@@ -482,6 +487,7 @@ public class PaymentController : ControllerBase
             return BadRequest(new { error = "Live events are not allowed." });
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         // Serialize all webhook deliveries for this reservation before checking the receipt.
         var locked = await _db.Reservations
             .FromSqlInterpolated($"SELECT * FROM Reservations WITH (UPDLOCK, HOLDLOCK) WHERE Id = {reservationId}")
@@ -497,11 +503,11 @@ public class PaymentController : ControllerBase
             .FirstOrDefaultAsync(r => r.Id == reservationId, ct);
         if (reservation is null) return Ok(new { status = "noop" });
 
-        var paidAmount = session.TryGetProperty("amount_total", out var at) && at.TryGetInt64(out var minor)
-            ? minor / 100m
-            : reservation.Seats.Sum(s => s.PriceLocked);
-        var currency = (session.TryGetProperty("currency", out var cur) ? cur.GetString() : null)
-            ?.ToUpperInvariant() ?? reservation.Showtime.Currency;
+        if (!session.TryGetProperty("amount_total", out var at) || !at.TryGetInt64(out var minor)
+            || !session.TryGetProperty("currency", out var cur) || cur.ValueKind != JsonValueKind.String)
+            return BadRequest(new { error = "Payment amount and currency are required." });
+        var paidAmount = minor / 100m;
+        var currency = cur.GetString()!.ToUpperInvariant();
 
         if (paidAmount != reservation.Seats.Sum(s => s.PriceLocked)
             || currency != reservation.Showtime.Currency.ToUpperInvariant())
@@ -514,9 +520,6 @@ public class PaymentController : ControllerBase
         if (updated == 0)
         {
             // Paid after the hold lapsed (or reservation no longer pending): give the money back.
-            var refund = await _stripe.RefundAsync(intentId, ct);
-            if (!refund.Success)
-                return StatusCode(500, new { error = "Automatic test refund failed; retry delivery." });
             _db.Payments.Add(new Payment
             {
                 ReservationId = reservationId,
@@ -525,18 +528,15 @@ public class PaymentController : ControllerBase
                 Status = PaymentService.Failed,
                 ReceiptNumber = Truncate(intentId, 100),
                 GatewayPaymentId = intentId,
-                FailureReason = Truncate(refund.Success
-                    ? "Paid after the hold expired; refunded automatically."
-                    : "Paid after the hold expired; automatic refund failed: " + refund.FailureReason, 500),
-                IsRefunded = refund.Success,
-                RefundedAmount = refund.Success ? paidAmount : null,
-                RefundedAt = refund.Success ? now : null,
-                RefundReason = refund.Success ? "Hold expired before payment completed." : null,
+                FailureReason = "Payment arrived after cancellation/expiry; refund queued.",
+                RefundStatus = "Pending",
+                RefundRetryAt = now,
+                RefundReason = "Reservation no longer payable.",
                 ReceivedAt = now
             });
             await _db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return Ok(new { status = "refunded" });
+            return Ok(new { status = "refund_pending" });
         }
 
         _db.Payments.Add(new Payment
@@ -590,6 +590,8 @@ public class PaymentController : ControllerBase
     public async Task<IActionResult> ResolveDispute(
         Guid paymentId, [FromBody] PaymentResolveRequest request, CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await BookingLock.AcquireAsync(_db, ct);
         var payment = await _db.Payments.FirstOrDefaultAsync(p => p.Id == paymentId, ct);
         if (payment is null) return NotFound(new { error = "Payment not found." });
         if (payment.DisputeStatus != PaymentService.DisputeOpened)
@@ -598,29 +600,14 @@ public class PaymentController : ControllerBase
         var now = DateTime.UtcNow;
         if (request.Refund && !payment.IsRefunded)
         {
-            var refund = await _gateway.RefundAsync(
-                new PaymentGatewayRefundRequest(
-                    payment.GatewayPaymentId ?? string.Empty, payment.Amount, payment.Currency), ct);
-            if (!refund.Success)
-            {
-                var detail = "Gateway refund failed: " + (refund.FailureReason ?? "unknown error");
-                payment.Note = Truncate(
-                    string.IsNullOrWhiteSpace(payment.Note) ? detail : payment.Note + "; " + detail, 500);
-                await _db.SaveChangesAsync(ct);
-                return StatusCode(502, new { error = "Refund failed. Payment was not marked refunded." });
-            }
+            RefundIntent.Queue(payment, "Dispute resolved with full refund.");
 
-            payment.IsRefunded = true;
-            payment.RefundedAmount = payment.Amount;
-            payment.RefundedAt = now;
-            payment.RefundReason = Truncate(
-                "Dispute resolved — full refund."
-                + (string.IsNullOrWhiteSpace(request.Note) ? "" : " " + request.Note.Trim()), 500);
         }
 
         payment.DisputeStatus = PaymentService.DisputeResolved;
         payment.ResolvedAt = now;
         await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return Ok(Project(payment));
     }
 
@@ -645,6 +632,9 @@ public class PaymentController : ControllerBase
     /// <summary>Used when a receive request arrives just after the hold expired.</summary>
     private async Task ExpireIfPendingAsync(Guid reservationId, DateTime now, CancellationToken ct)
     {
+        await using var expiryTx = _db.Database.CurrentTransaction is null
+            ? await _db.Database.BeginTransactionAsync(ct) : null;
+        await BookingLock.AcquireAsync(_db, ct);
         var affected = await _db.Reservations
             .Where(r => r.Id == reservationId && r.Status == ReservationStatus.Pending && r.ExpiresAt <= now)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Expired), ct);
@@ -659,6 +649,7 @@ public class PaymentController : ControllerBase
             await RecordAttemptAsync(reservation, BookingFailureReason.PendingExpired, now, ct);
 
         await _db.SaveChangesAsync(ct);
+        if (expiryTx is not null) await expiryTx.CommitAsync(ct);
     }
 
     private static void ReleaseSeats(Reservation reservation, DateTime now)
@@ -691,5 +682,5 @@ public class PaymentController : ControllerBase
         p.ReceiptNumber, p.FailureReason, p.ReceivedAt,
         p.IsRefunded, p.RefundedAmount, p.RefundedAt,
         p.DisputeStatus, p.DisputeReason, p.DisputedAt, p.ResolvedAt,
-        p.GatewayPaymentId, p.RefundReason);
+        p.GatewayPaymentId, p.RefundReason, p.RefundStatus, p.ProviderRefundId, p.RefundError);
 }

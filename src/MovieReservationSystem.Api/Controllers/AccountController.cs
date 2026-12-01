@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using MovieReservationSystem.Api.Contracts;
 using MovieReservationSystem.Api.Services;
@@ -5,6 +6,7 @@ using MovieReservationSystem.Api.Services;
 namespace MovieReservationSystem.Api.Controllers;
 
 [ApiController]
+[EnableRateLimiting("auth")]
 [Route("account")]
 public class AccountController : ControllerBase
 {
