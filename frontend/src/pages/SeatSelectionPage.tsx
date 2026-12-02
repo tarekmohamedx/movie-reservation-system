@@ -82,7 +82,7 @@ export function SeatSelectionPage() {
   const num = (l: string) => parseInt(l.replace(/\D/g, ''), 10) || 0;
   const rowList = Array.from(rows.entries())
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([row, list]) => [row, [...list].sort((a, b) => num(a.label) - num(b.label))] as const);
+    .map(([row, list]) => [row, [...list].sort((a, b) => a.label.localeCompare(b.label))] as const);
   const selectedLabels = seats.filter((s) => selected.has(s.seatId)).map((s) => s.label);
 
   return (
