@@ -45,8 +45,7 @@ public static class ShowtimeShiftService
 
                     shifts.Add(new ShowtimeShift(showtime, showtime.StartTime, newStart));
                     showtime.StartTime = newStart;
-                    blockEnd = newStart.AddMinutes(
-                        showtime.Movie.DurationMinutes + ShowtimeService.BreakMinutes);
+                    blockEnd = newStart.AddMinutes(showtime.Movie.DurationMinutes);
                 }
 
                 previousBlockEnd = blockEnd;
